@@ -83,8 +83,12 @@
       {% else %}
         <div style="text-align:center; padding:32px 0;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:36px; height:36px; color:#374151; margin-bottom:10px; display:inline-block;"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
-          <div style="font-size:14px; color:#9CA3AF; font-weight:500;">No active trips assigned.</div>
-          <div style="font-size:12px; color:#4B5563; margin-top:4px;">A dispatcher will contact you once a route is scheduled.</div>
+          <div style="font-size:14px; color:#9CA3AF; font-weight:500;">No dispatched trip right now.</div>
+          {% if draft_trips %}
+          <div style="font-size:12px; color:#818CF8; margin-top:6px;">You have {{ draft_trips|length }} upcoming trip{{ 's' if draft_trips|length != 1 }} in draft — see below.</div>
+          {% else %}
+          <div style="font-size:12px; color:#4B5563; margin-top:4px;">A dispatcher will assign and dispatch a trip when ready.</div>
+          {% endif %}
         </div>
       {% endif %}
     </div>
@@ -206,6 +210,42 @@
   </div>
 
 </div>
+
+
+{# ── Draft / Upcoming Trips ── #}
+{% if draft_trips %}
+<div class="card" style="padding:20px; margin-top:20px; border-color:rgba(251,191,36,0.2);">
+  <div style="font-size:11px; font-weight:600; color:#B45309; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; border-bottom:0.5px solid rgba(251,191,36,0.1); padding-bottom:6px; display:flex; align-items:center; gap:8px;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" style="width:14px;height:14px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    Upcoming Trips (Draft) — {{ draft_trips|length }}
+  </div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Trip ID</th>
+        <th>Route</th>
+        <th>Vehicle</th>
+        <th>Cargo</th>
+        <th>Distance</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for dt in draft_trips %}
+      <tr>
+        <td><span class="mono" style="font-weight:600; color:#FBBF24;">#TRP-{{ dt.id }}</span></td>
+        <td style="font-weight:500;">{{ dt.source }} → {{ dt.destination }}</td>
+        <td>{{ dt.vehicle.name if dt.vehicle else '—' }}{% if dt.vehicle %} <span class="mono" style="font-size:11px; color:#6B7280;">({{ dt.vehicle.registration_number }})</span>{% endif %}</td>
+        <td>{{ dt.cargo_weight_kg|int }} kg</td>
+        <td>{{ dt.planned_distance_km|int }} km</td>
+        <td><span class="badge badge-amber">Draft — Awaiting Dispatch</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <div style="font-size:12px; color:#6B7280; margin-top:10px;">These trips are assigned to you but not yet dispatched. You will be notified when a dispatcher activates them.</div>
+</div>
+{% endif %}
 
 {# ── Past Trips ── #}
 <div class="card" style="padding:20px; margin-top:20px;">

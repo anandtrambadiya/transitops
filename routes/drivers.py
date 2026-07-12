@@ -33,6 +33,7 @@ def list_drivers():
 
     drivers = query.order_by(Driver.created_at.desc()).all()
 
+    add_mode = request.args.get('add') == '1'
     return render_template("drivers/list.html",
         active_page="drivers",
         role=current_role(),
@@ -41,7 +42,7 @@ def list_drivers():
         filters={"q": q, "status": status, "expiry": expiry},
         errors={},
         form_data={},
-        show_modal=False,
+        show_modal=add_mode,
         edit_driver=None,
         DriverStatus=DriverStatus,
         today=date.today(),
