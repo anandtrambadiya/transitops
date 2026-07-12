@@ -63,9 +63,8 @@ class MaintenanceType:
     ENGINE       = "engine"
     AC           = "ac"
     ELECTRICAL   = "electrical"
-    OVERHEAT     = "overheat_flag"  # auto-created by simulation
     OTHER        = "other"
-    ALL = [OIL_CHANGE, TYRE, BRAKE, ENGINE, AC, ELECTRICAL, OVERHEAT, OTHER]
+    ALL = [OIL_CHANGE, TYRE, BRAKE, ENGINE, AC, ELECTRICAL, OTHER]
 
 
 # ─── Models ────────────────────────────────────────────────────────────────
@@ -110,7 +109,6 @@ class Vehicle(db.Model):
     odometer_km         = db.Column(db.Float, default=0.0)
     acquisition_cost    = db.Column(db.Float, default=0.0)
     status              = db.Column(db.String(20), nullable=False, default=VehicleStatus.AVAILABLE)
-    engine_temp         = db.Column(db.Float, default=90.0)           # °C; normal ~90
     region              = db.Column(db.String(60))                    # for dashboard filters
     created_at          = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at          = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -148,7 +146,6 @@ class Vehicle(db.Model):
             "odometer_km":         self.odometer_km,
             "acquisition_cost":    self.acquisition_cost,
             "status":              self.status,
-            "engine_temp":         self.engine_temp,
             "region":              self.region,
             "created_at":          self.created_at.isoformat(),
             "updated_at":          self.updated_at.isoformat() if self.updated_at else None,
@@ -219,13 +216,7 @@ class Trip(db.Model):
     source         = db.Column(db.String(200), nullable=False)
     destination    = db.Column(db.String(200), nullable=False)
 
-    # Lat/long for live map interpolation (stored at trip creation)
-    source_lat     = db.Column(db.Float)
-    source_lng     = db.Column(db.Float)
-    dest_lat       = db.Column(db.Float)
-    dest_lng       = db.Column(db.Float)
-
-    cargo_weight_kg   = db.Column(db.Float, nullable=False)
+    cargo_weight_kg     = db.Column(db.Float, nullable=False)
     planned_distance_km = db.Column(db.Float, nullable=False)
 
     status         = db.Column(db.String(20), nullable=False, default=TripStatus.DRAFT)
@@ -234,9 +225,10 @@ class Trip(db.Model):
     dispatched_at  = db.Column(db.DateTime)
 
     # Set at completion
-    completed_at       = db.Column(db.DateTime)
-    final_odometer_km  = db.Column(db.Float)
-    fuel_consumed_l    = db.Column(db.Float)
+    completed_at      = db.Column(db.DateTime)
+    odometer_start    = db.Column(db.Float)   # snapshot from vehicle at dispatch
+    odometer_end      = db.Column(db.Float)   # driver enters at completion
+    fuel_consumed_l   = db.Column(db.Float)   # driver enters at completion
 
     # Revenue (optional — used for ROI calc)
     revenue        = db.Column(db.Float, default=0.0)
@@ -248,12 +240,17 @@ class Trip(db.Model):
     driver  = db.relationship("Driver",  back_populates="trips")
 
     @property
+    def actual_distance_km(self):
+        """Only available after completion."""
+        if self.odometer_end is not None and self.odometer_start is not None:
+            return round(self.odometer_end - self.odometer_start, 2)
+        return None
+
+    @property
     def fuel_efficiency(self):
         """km/L — only available after completion."""
-        if self.fuel_consumed_l and self.fuel_consumed_l > 0 and self.final_odometer_km:
-            actual_km = self.final_odometer_km - (self.vehicle.odometer_km if self.vehicle else 0)
-            distance = self.planned_distance_km  # fallback
-            return round(distance / self.fuel_consumed_l, 2)
+        if self.actual_distance_km and self.fuel_consumed_l and self.fuel_consumed_l > 0:
+            return round(self.actual_distance_km / self.fuel_consumed_l, 2)
         return None
 
     def to_dict(self):
@@ -265,16 +262,14 @@ class Trip(db.Model):
             "driver_name":          self.driver.name if self.driver else None,
             "source":               self.source,
             "destination":          self.destination,
-            "source_lat":           self.source_lat,
-            "source_lng":           self.source_lng,
-            "dest_lat":             self.dest_lat,
-            "dest_lng":             self.dest_lng,
             "cargo_weight_kg":      self.cargo_weight_kg,
             "planned_distance_km":  self.planned_distance_km,
             "status":               self.status,
             "dispatched_at":        self.dispatched_at.isoformat() if self.dispatched_at else None,
             "completed_at":         self.completed_at.isoformat() if self.completed_at else None,
-            "final_odometer_km":    self.final_odometer_km,
+            "odometer_start":       self.odometer_start,
+            "odometer_end":         self.odometer_end,
+            "actual_distance_km":   self.actual_distance_km,
             "fuel_consumed_l":      self.fuel_consumed_l,
             "revenue":              self.revenue,
             "fuel_efficiency":      self.fuel_efficiency,
