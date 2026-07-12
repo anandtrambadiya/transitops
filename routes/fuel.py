@@ -20,12 +20,11 @@ def list_fuel():
         fuel_query = fuel_query.filter(FuelLog.vehicle_id == vid)
         exp_query  = exp_query.filter(Expense.vehicle_id == vid)
 
-    fuel_logs = fuel_query.order_by(FuelLog.created_at.desc()).all()
-    expenses  = exp_query.order_by(Expense.created_at.desc()).all()
+    fuel_logs    = fuel_query.order_by(FuelLog.created_at.desc()).all()
+    expenses     = exp_query.order_by(Expense.created_at.desc()).all()
     all_vehicles = Vehicle.query.order_by(Vehicle.name).all()
     all_trips    = Trip.query.order_by(Trip.id.desc()).all()
 
-    from datetime import date as date_cls
     return render_template("fuel/list.html",
         active_page="fuel",
         role=current_role(),
@@ -40,7 +39,7 @@ def list_fuel():
         form_data={},
         show_fuel_modal=False,
         show_expense_modal=False,
-        today=date_cls.today(),
+        today=date.today(),
     )
 
 
@@ -87,8 +86,7 @@ def add_fuel():
         expenses     = Expense.query.order_by(Expense.created_at.desc()).all()
         all_vehicles = Vehicle.query.order_by(Vehicle.name).all()
         all_trips    = Trip.query.order_by(Trip.id.desc()).all()
-        from datetime import date as date_cls
-    return render_template("fuel/list.html",
+        return render_template("fuel/list.html",
             active_page="fuel", role=current_role(), user_name=current_user_name(),
             fuel_logs=fuel_logs, expenses=expenses, all_vehicles=all_vehicles,
             all_trips=all_trips, filters={}, tab="fuel",
@@ -113,10 +111,10 @@ def add_fuel():
 def add_expense():
     errors = {}
 
-    vehicle_id   = request.form.get("vehicle_id", "").strip()
-    trip_id      = request.form.get("trip_id", "").strip()
-    category     = request.form.get("category", "").strip()
-    description  = request.form.get("description", "").strip()
+    vehicle_id     = request.form.get("vehicle_id", "").strip()
+    trip_id        = request.form.get("trip_id", "").strip()
+    category       = request.form.get("category", "").strip()
+    description    = request.form.get("description", "").strip()
     expense_date_s = request.form.get("expense_date", "").strip()
 
     try:
@@ -148,13 +146,12 @@ def add_expense():
         expenses     = Expense.query.order_by(Expense.created_at.desc()).all()
         all_vehicles = Vehicle.query.order_by(Vehicle.name).all()
         all_trips    = Trip.query.order_by(Trip.id.desc()).all()
-        from datetime import date as date_cls
-    return render_template("fuel/list.html",
+        return render_template("fuel/list.html",
             active_page="fuel", role=current_role(), user_name=current_user_name(),
             fuel_logs=fuel_logs, expenses=expenses, all_vehicles=all_vehicles,
             all_trips=all_trips, filters={}, tab="expenses",
             errors=errors, form_data=request.form,
-            show_fuel_modal=False, show_expense_modal=True)
+            show_fuel_modal=False, show_expense_modal=True, today=date.today())
 
     exp = Expense(
         vehicle_id=int(vehicle_id),
@@ -168,4 +165,3 @@ def add_expense():
 
     flash("Expense added successfully.", "success")
     return redirect(url_for("fuel.list_fuel", tab="expenses"))
-

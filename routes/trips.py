@@ -155,7 +155,7 @@ def create_trip():
 @require_role("trips")
 def trip_detail(trip_id):
     trip = Trip.query.get_or_404(trip_id)
-    return render_template("trips/detail.html",
+    return render_template("trips/_detail.html",
         active_page="trips",
         role=current_role(),
         user_name=current_user_name(),
@@ -237,7 +237,7 @@ def complete_trip(trip_id):
 
     if errors:
         flash("Please fix the errors below.", "error")
-        return render_template("trips/detail.html",
+        return render_template("trips/_detail.html",
             active_page="trips", role=current_role(), user_name=current_user_name(),
             trip=trip, errors=errors, show_complete_modal=True, TripStatus=TripStatus)
 

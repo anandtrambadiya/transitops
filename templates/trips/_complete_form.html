@@ -1,7 +1,7 @@
 {# ─── Complete Trip Modal Form ─── #}
 {# Variables expected: trip (Trip), errors (dict) #}
 
-<form method="post" action="{{ url_for('trips.complete_trip', trip_id=trip.id) }}" id="completeTripForm" novalidate>
+<form method="post" action="{{ complete_url if complete_url is defined else url_for('trips.complete_trip', trip_id=trip.id) }}" id="completeTripForm" novalidate>
   
   <div class="modal-header">
     <h2>Complete Trip #TRP-{{ trip.id }}</h2>
@@ -12,7 +12,7 @@
     <div style="font-size:12px; color:#9CA3AF; margin-bottom:16px;">
       Confirming completion for route: <strong>{{ trip.source }} → {{ trip.destination }}</strong><br>
       Assigned Vehicle: <strong>{{ trip.vehicle.name }} ({{ trip.vehicle.registration_number }})</strong><br>
-      Start Odometer: <strong>{{ '{:,.1f}'.format(trip.odometer_start) }} km</strong>
+      Start Odometer: <strong>{{ '{:,.1f}'.format(trip.odometer_start) if trip.odometer_start is not none else '—' }} km</strong>
     </div>
 
     <div class="form-grid">
@@ -22,9 +22,9 @@
           type="number"
           id="f-odo-end"
           name="odometer_end"
-          placeholder="e.g. {{ trip.odometer_start + trip.planned_distance_km }}"
+          placeholder="e.g. {{ (trip.odometer_start + trip.planned_distance_km)|int if trip.odometer_start is not none else trip.planned_distance_km|int }}"
           value="{{ request.form.get('odometer_end', '') }}"
-          min="{{ trip.odometer_start }}"
+          min="{{ trip.odometer_start if trip.odometer_start is not none else 0 }}"
           step="0.1"
           class="{{ 'input-error' if errors.get('odometer_end') }}"
           required

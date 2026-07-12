@@ -11,6 +11,7 @@ ROLE_ACCESS = {
     "drivers":      ["fleet_manager", "dispatcher", "safety_officer"],
     "trips":        ["fleet_manager", "dispatcher", "safety_officer", "financial_analyst"],
     "maintenance":  ["fleet_manager", "dispatcher"],
+    "driver_dashboard": ["driver"],
     "fuel":         ["fleet_manager", "financial_analyst"],
     "reports":      ["fleet_manager", "financial_analyst", "safety_officer"],
     "my_trips":     ["driver"],

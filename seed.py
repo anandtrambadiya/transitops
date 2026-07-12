@@ -81,7 +81,7 @@ def seed():
                 max_load_kg=600.0,
                 odometer_km=22100.0,
                 acquisition_cost=580000.0,
-                status=VehicleStatus.AVAILABLE,
+                status=VehicleStatus.ON_TRIP,
                 region="West",
             ),
             Vehicle(
@@ -123,7 +123,7 @@ def seed():
                 license_expiry=today + timedelta(days=365),
                 contact_number="9876543210",
                 safety_score=97.0,
-                status=DriverStatus.AVAILABLE,
+                status=DriverStatus.ON_TRIP,
             ),
             Driver(
                 name="Suresh Pillai",
@@ -169,6 +169,7 @@ def seed():
 
         # ── Trips ──────────────────────────────────────────────────────────────
         trips = [
+            # Alex's completed trip (shows in past deliveries)
             Trip(
                 vehicle_id=v["Van-05"].id,
                 driver_id=d["Alex Kumar"].id,
@@ -184,6 +185,7 @@ def seed():
                 fuel_consumed_l=18.5,
                 revenue=12000.0,
             ),
+            # Suresh's active trip
             Trip(
                 vehicle_id=v["Truck-12"].id,
                 driver_id=d["Suresh Pillai"].id,
@@ -196,6 +198,7 @@ def seed():
                 odometer_start=34200.0,
                 revenue=28000.0,
             ),
+            # Alex's ACTIVE (dispatched) trip — this is what the driver portal shows
             Trip(
                 vehicle_id=v["Van-02"].id,
                 driver_id=d["Alex Kumar"].id,
@@ -203,7 +206,10 @@ def seed():
                 destination="Agra Warehouse",
                 cargo_weight_kg=300.0,
                 planned_distance_km=200.0,
-                status=TripStatus.DRAFT,
+                status=TripStatus.DISPATCHED,
+                dispatched_at=datetime.utcnow() - timedelta(minutes=30),
+                odometer_start=v["Van-02"].odometer_km,
+                revenue=8500.0,
             ),
             Trip(
                 vehicle_id=v["Truck-07"].id,

@@ -1,203 +1,305 @@
-{% extends "base.html" %}
-{% block title %}Reports & Analytics{% endblock %}
-{% block page_title %}Reports & Analytics{% endblock %}
+{% extends 'base.html' %}
+{% block title %}Driver Portal{% endblock %}
+{% block page_title %}Driver Portal{% endblock %}
 
 {% block content %}
 
-{# Page header #}
-<div class="page-header">
-  <div>
-    <div class="page-title-text">Reports & Analytics</div>
-    <div class="page-sub">Fleet performance, fuel efficiency, and operational cost insights</div>
-  </div>
-  <div style="display:flex;gap:10px;">
-    <a href="{{ url_for('reports.export_vehicles') }}" class="btn-action btn-action-secondary">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      Export Vehicles CSV
-    </a>
-    <a href="{{ url_for('reports.export_trips') }}" class="btn-action">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      Export Trips CSV
-    </a>
-  </div>
-</div>
-
-{# Top KPIs #}
-<div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:24px;">
-  <div class="kpi-card">
-    <div class="kpi-label">Fleet utilization</div>
-    <div class="kpi-value">{{ fleet_util }}%</div>
-    <div class="kpi-bar" style="background:rgba(99,102,241,0.15)"><div class="kpi-bar-fill" style="width:{{ fleet_util }}%;background:#6366F1"></div></div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Completed trips</div>
-    <div class="kpi-value" style="color:#34D399">{{ total_trips }}</div>
-    <div class="kpi-bar" style="background:rgba(16,185,129,0.1)"><div class="kpi-bar-fill" style="width:{{ [total_trips*5,100]|min }}%;background:#10B981"></div></div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Total revenue</div>
-    <div class="kpi-value" style="font-size:20px;color:#34D399">₹{{ '{:,.0f}'.format(total_revenue) }}</div>
-    <div class="kpi-bar" style="background:rgba(16,185,129,0.1)"><div class="kpi-bar-fill" style="width:70%;background:#10B981"></div></div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Operational cost</div>
-    <div class="kpi-value" style="font-size:20px;color:#FCA5A5">₹{{ '{:,.0f}'.format(total_op_cost) }}</div>
-    <div class="kpi-bar" style="background:rgba(239,68,68,0.1)"><div class="kpi-bar-fill" style="width:60%;background:#EF4444"></div></div>
-  </div>
-</div>
-
-{# Monthly trips chart + vehicle table #}
-<div class="dash-bottom" style="margin-bottom:24px;">
-  <div class="dash-section">
-    <div class="section-head"><h2>Monthly completed trips</h2></div>
-    <canvas id="monthlyChart" height="180"></canvas>
-  </div>
-  <div class="dash-section dash-section-sm">
-    <div class="section-head"><h2>Total vehicles</h2><span style="font-size:13px;color:#4B5563;">{{ total_vehicles }}</span></div>
-    <div class="status-bars">
-      {% for stat in vehicle_stats[:5] %}
-      <div class="status-bar-row">
-        <span class="status-bar-label" style="width:90px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ stat.vehicle.name }}</span>
-        <div class="status-bar-track">
-          <div class="status-bar-fill" style="width:{{ [stat.trips_done*10,100]|min }}%;background:#6366F1"></div>
+{# ── Flash messages ── #}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div style="margin-bottom:16px; display:flex; flex-direction:column; gap:8px;">
+      {% for category, message in messages %}
+        <div class="warn-banner {% if category == 'success' %}warn-banner-success{% elif category == 'error' %}warn-banner-error{% endif %}">
+          {% if category == 'success' %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#34D399;width:16px;height:16px;flex-shrink:0;"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          {% elif category == 'error' %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#F87171;width:16px;height:16px;flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          {% endif %}
+          <span>{{ message }}</span>
         </div>
-        <span class="status-bar-val">{{ stat.trips_done }}</span>
-      </div>
-      {% else %}
-      <div class="empty-state" style="padding:16px 0;">No trip data yet.</div>
       {% endfor %}
     </div>
+  {% endif %}
+{% endwith %}
+
+{# ── Welcome Banner ── #}
+<div class="welcome-banner" style="background: linear-gradient(135deg, #1E1B4B 0%, #312E81 100%); border-radius:12px; padding:24px; margin-bottom:20px; border:0.5px solid rgba(255,255,255,0.08);">
+  <h1 style="font-size:24px; font-weight:700; color:#fff; margin-bottom:8px; display:flex; align-items:center; gap:8px;">
+    Welcome, {{ driver.name }} 👋
+  </h1>
+  <p style="font-size:14px; color:#C7D2FE; margin:0;">
+    Status:
+    {% if driver.status == 'on_trip' %}
+      <span class="badge badge-indigo" style="font-size:11px; padding:3px 8px; vertical-align:middle; background:#4338CA;">Active On Trip</span>
+    {% elif driver.status == 'available' %}
+      <span class="badge badge-green" style="font-size:11px; padding:3px 8px; vertical-align:middle; background:#065F46;">Available</span>
+    {% elif driver.status == 'off_duty' %}
+      <span class="badge badge-gray" style="font-size:11px; padding:3px 8px; vertical-align:middle;">Off Duty</span>
+    {% else %}
+      <span class="badge badge-red" style="font-size:11px; padding:3px 8px; vertical-align:middle;">Suspended</span>
+    {% endif %}
+    &nbsp;·&nbsp; Safety Score: <strong style="color:#10B981;">{{ driver.safety_score|int }}/100</strong>
+  </p>
+</div>
+
+<div style="display:grid; grid-template-columns: 2fr 1fr; gap:20px;">
+
+  {# ── Left Side: Current Trip & Receipt Upload ── #}
+  <div>
+
+    {# ── Current Trip Card ── #}
+    <div class="card" style="padding:20px; margin-bottom:20px;">
+      <div style="font-size:11px; font-weight:600; color:#4B5563; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; border-bottom:0.5px solid rgba(255,255,255,0.05); padding-bottom:6px;">Current Assignment</div>
+
+      {% if active_trip %}
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:16px;">
+          <div>
+            <div class="mono" style="font-size:12px; color:#818CF8; font-weight:600;">Trip ID: #TRP-{{ active_trip.id }}</div>
+            <div style="font-size:18px; font-weight:700; color:#F9FAFB; margin-top:4px;">
+              {{ active_trip.source }} → {{ active_trip.destination }}
+            </div>
+          </div>
+          <button type="button" class="btn-action" style="background:#10B981;" onclick="openCompleteModal()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;margin-right:5px;"><polyline points="20 6 9 17 4 12"/></svg>
+            Complete Trip
+          </button>
+        </div>
+
+        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; background:rgba(255,255,255,0.02); border:0.5px solid rgba(255,255,255,0.05); border-radius:8px; padding:12px;">
+          <div>
+            <div style="font-size:10px; color:#4B5563; text-transform:uppercase; margin-bottom:4px;">Allocated Vehicle</div>
+            <div style="font-size:14px; font-weight:600; color:#E5E7EB;">{{ active_trip.vehicle.name if active_trip.vehicle else '—' }}</div>
+            <div class="mono" style="font-size:11px; color:#6B7280; margin-top:2px;">{{ active_trip.vehicle.registration_number if active_trip.vehicle else '—' }}</div>
+          </div>
+          <div>
+            <div style="font-size:10px; color:#4B5563; text-transform:uppercase; margin-bottom:4px;">Cargo Weight</div>
+            <div style="font-size:14px; font-weight:600; color:#E5E7EB;">{{ active_trip.cargo_weight_kg|int }} kg</div>
+          </div>
+          <div>
+            <div style="font-size:10px; color:#4B5563; text-transform:uppercase; margin-bottom:4px;">Planned Distance</div>
+            <div style="font-size:14px; font-weight:600; color:#E5E7EB;">{{ active_trip.planned_distance_km|int }} km</div>
+          </div>
+        </div>
+      {% else %}
+        <div style="text-align:center; padding:32px 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:36px; height:36px; color:#374151; margin-bottom:10px; display:inline-block;"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+          <div style="font-size:14px; color:#9CA3AF; font-weight:500;">No active trips assigned.</div>
+          <div style="font-size:12px; color:#4B5563; margin-top:4px;">A dispatcher will contact you once a route is scheduled.</div>
+        </div>
+      {% endif %}
+    </div>
+
+    {# ── Upload Fuel Receipt Card ── #}
+    <div class="card" style="padding:20px; margin-bottom:20px;">
+      <div style="font-size:11px; font-weight:600; color:#4B5563; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; border-bottom:0.5px solid rgba(255,255,255,0.05); padding-bottom:6px;">Upload Fuel Receipt</div>
+
+      <form method="post" action="{{ url_for('my_trips.upload_receipt') }}" enctype="multipart/form-data">
+        <div class="form-grid">
+          <div class="field">
+            <label for="r-trip">Associate with Trip</label>
+            <div class="select-wrap">
+              <select id="r-trip" name="trip_id">
+                <option value="">Select trip reference…</option>
+                {% for t in all_trips %}
+                  <option value="{{ t.id }}" {% if active_trip and active_trip.id == t.id %}selected{% endif %}>
+                    #TRP-{{ t.id }} ({{ t.source }} → {{ t.destination }})
+                  </option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="r-liters">Fuel Quantity (liters) <span style="color:#EF4444;">*</span></label>
+            <input type="number" id="r-liters" name="liters" placeholder="e.g. 20.5" step="0.01" min="0.1" required>
+          </div>
+        </div>
+
+        <div class="form-grid" style="margin-top:10px;">
+          <div class="field">
+            <label for="r-cost">Fuel Cost (₹) <span style="color:#EF4444;">*</span></label>
+            <input type="number" id="r-cost" name="cost" placeholder="e.g. 2800.00" step="0.01" min="0.1" required>
+          </div>
+
+          <div class="field">
+            <label for="r-file">Receipt Copy/Image</label>
+            <input type="file" id="r-file" name="receipt_image" accept="image/*,.pdf" style="padding:6px; background:#0D1117;">
+          </div>
+        </div>
+
+        <div style="margin-top:16px; display:flex; justify-content:flex-end;">
+          <button type="submit" class="btn-action">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;margin-right:5px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Upload Receipt
+          </button>
+        </div>
+      </form>
+    </div>
+
+  </div>
+
+  {# ── Right Side: Profile & Notifications ── #}
+  <div>
+
+    {# ── Compliance Card ── #}
+    <div class="card" style="padding:20px; margin-bottom:20px;">
+      <div style="font-size:11px; font-weight:600; color:#4B5563; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; border-bottom:0.5px solid rgba(255,255,255,0.05); padding-bottom:6px;">My Compliance Profile</div>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:12px; color:#9CA3AF;">License Status</span>
+          {% if driver.is_license_valid %}
+            <span class="badge badge-green" style="font-size:10px;">Valid · {{ driver.license_expiry.strftime('%d %b %Y') }}</span>
+          {% else %}
+            <span class="badge badge-red" style="font-size:10px;">Expired · {{ driver.license_expiry.strftime('%d %b %Y') }}</span>
+          {% endif %}
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:12px; color:#9CA3AF;">Safety Rating</span>
+          <span style="font-size:14px; font-weight:700; color:#10B981;">{{ driver.safety_score|int }}/100</span>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:12px; color:#9CA3AF;">License Category</span>
+          <span style="font-size:13px; font-weight:600; color:#D1D5DB;">{{ driver.license_category or '—' }}</span>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:12px; color:#9CA3AF;">Contact</span>
+          <span style="font-size:12px; color:#D1D5DB;">{{ driver.contact_number or '—' }}</span>
+        </div>
+      </div>
+    </div>
+
+    {# ── Notifications Card ── #}
+    <div class="card" style="padding:20px;">
+      <div style="font-size:11px; font-weight:600; color:#4B5563; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; border-bottom:0.5px solid rgba(255,255,255,0.05); padding-bottom:6px;">Notifications</div>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        {% if not driver.is_license_valid %}
+          <div style="font-size:12px; line-height:1.4; color:#FCA5A5; padding:8px 10px; background:rgba(239,68,68,0.08); border-radius:6px; border-left:3px solid #EF4444;">
+            ⚠️ Your license expired on {{ driver.license_expiry.strftime('%d %b %Y') }}. Contact your fleet manager.
+          </div>
+        {% elif driver.days_until_license_expiry <= 30 %}
+          <div style="font-size:12px; line-height:1.4; color:#FCD34D; padding:8px 10px; background:rgba(245,158,11,0.08); border-radius:6px; border-left:3px solid #F59E0B;">
+            ⚠️ License expires in {{ driver.days_until_license_expiry }} days ({{ driver.license_expiry.strftime('%d %b %Y') }}).
+          </div>
+        {% endif %}
+        {% if driver.status == 'suspended' %}
+          <div style="font-size:12px; line-height:1.4; color:#FCA5A5; padding:8px 10px; background:rgba(239,68,68,0.08); border-radius:6px; border-left:3px solid #EF4444;">
+            🚫 Your account is suspended. Contact your fleet manager.
+          </div>
+        {% endif %}
+        {% if driver.safety_score < 70 %}
+          <div style="font-size:12px; line-height:1.4; color:#FCD34D; padding:8px 10px; background:rgba(245,158,11,0.08); border-radius:6px; border-left:3px solid #F59E0B;">
+            ⚠️ Safety score is {{ driver.safety_score|int }}/100. Drive safely to improve.
+          </div>
+        {% endif %}
+        {% if not driver.is_license_valid or driver.status == 'suspended' or driver.safety_score < 70 %}
+        {% else %}
+          <div style="font-size:12px; color:#4B5563; text-align:center; padding:10px 0;">No active alerts.</div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+{# ── Past Trips ── #}
+<div class="card" style="padding:20px; margin-top:20px;">
+  <div style="font-size:11px; font-weight:600; color:#4B5563; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; border-bottom:0.5px solid rgba(255,255,255,0.05); padding-bottom:6px;">Past Deliveries (Last 10)</div>
+
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Trip ID</th>
+        <th>Route</th>
+        <th>Vehicle</th>
+        <th>Distance</th>
+        <th>Fuel Consumed</th>
+        <th>Efficiency</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for pt in past_trips %}
+        <tr>
+          <td><span class="mono" style="font-weight:600; color:#818CF8;">#TRP-{{ pt.id }}</span></td>
+          <td>{{ pt.source }} → {{ pt.destination }}</td>
+          <td>{{ pt.vehicle.name if pt.vehicle else '—' }} ({{ pt.vehicle.registration_number if pt.vehicle else '—' }})</td>
+          <td>{{ '{:.1f}'.format(pt.actual_distance_km) if pt.actual_distance_km else pt.planned_distance_km|int }} km</td>
+          <td>{{ '{:.1f}'.format(pt.fuel_consumed_l) if pt.fuel_consumed_l else '—' }} L</td>
+          <td>{{ pt.fuel_efficiency if pt.fuel_efficiency else '—' }} km/L</td>
+          <td>
+            {% if pt.status == 'completed' %}
+              <span class="badge badge-green">Completed</span>
+            {% else %}
+              <span class="badge badge-red">Cancelled</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr>
+          <td colspan="7">
+            <div class="empty-state">No past trip logs recorded.</div>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# ── Complete Trip Modal ── #}
+{% if active_trip %}
+<div class="modal-overlay" id="completeModal" onclick="if(event.target===this) closeCompleteModal()">
+  <div class="modal-card">
+    {% with trip=active_trip, complete_url=url_for('my_trips.complete_my_trip', trip_id=active_trip.id) %}
+    {% include 'trips/_complete_form.html' %}
+    {% endwith %}
+    <script>
+      // Override form action so driver submits to their own route
+      document.addEventListener('DOMContentLoaded', function() {
+        var f = document.getElementById('completeTripForm');
+        if (f) f.action = "{{ url_for('my_trips.complete_my_trip', trip_id=active_trip.id) }}";
+      });
+    </script>
   </div>
 </div>
-
-{# Vehicle performance table #}
-<div class="dash-section" style="margin-bottom:20px;">
-  <div class="section-head"><h2>Vehicle performance</h2></div>
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Vehicle</th>
-        <th>Type</th>
-        <th>Trips</th>
-        <th>Distance (km)</th>
-        <th>Fuel (L)</th>
-        <th>Efficiency (km/L)</th>
-        <th>Op. Cost</th>
-        <th>Revenue</th>
-        <th>ROI %</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for stat in vehicle_stats %}
-      <tr>
-        <td>
-          <div style="font-weight:500;color:#F9FAFB;">{{ stat.vehicle.name }}</div>
-          <span class="mono" style="font-size:11px;">{{ stat.vehicle.registration_number }}</span>
-        </td>
-        <td style="color:#9CA3AF;text-transform:capitalize;">{{ stat.vehicle.vehicle_type|replace('_',' ') }}</td>
-        <td style="color:#D1D5DB;">{{ stat.trips_done }}</td>
-        <td style="color:#D1D5DB;">{{ '{:,.1f}'.format(stat.total_distance) }}</td>
-        <td style="color:#D1D5DB;">{{ '{:,.1f}'.format(stat.fuel_liters) }}</td>
-        <td>
-          {% if stat.fuel_efficiency > 0 %}
-            <span style="color:{% if stat.fuel_efficiency >= 10 %}#34D399{% elif stat.fuel_efficiency >= 7 %}#FBBF24{% else %}#F87171{% endif %}">
-              {{ stat.fuel_efficiency }}
-            </span>
-          {% else %}—{% endif %}
-        </td>
-        <td style="color:#FCA5A5;">₹{{ '{:,.0f}'.format(stat.op_cost) }}</td>
-        <td style="color:#34D399;">₹{{ '{:,.0f}'.format(stat.revenue) }}</td>
-        <td>
-          {% if stat.roi > 0 %}<span style="color:#34D399;">+{{ stat.roi }}%</span>
-          {% elif stat.roi < 0 %}<span style="color:#F87171;">{{ stat.roi }}%</span>
-          {% else %}<span style="color:#6B7280;">—</span>{% endif %}
-        </td>
-      </tr>
-      {% else %}
-      <tr><td colspan="9"><div class="empty-state">No vehicle data yet.</div></td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-
-{# Driver performance table #}
-<div class="dash-section">
-  <div class="section-head"><h2>Driver performance</h2></div>
-  <table class="data-table">
-    <thead>
-      <tr>
-        <th>Driver</th>
-        <th>License</th>
-        <th>Status</th>
-        <th>Safety score</th>
-        <th>Badge</th>
-        <th>Trips done</th>
-        <th>Cancelled</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for stat in driver_stats %}
-      <tr>
-        <td style="font-weight:500;color:#F9FAFB;">{{ stat.driver.name }}</td>
-        <td class="mono" style="font-size:12px;">{{ stat.driver.license_number }}</td>
-        <td>
-          {% if stat.driver.status == 'available' %}<span class="badge badge-green">Available</span>
-          {% elif stat.driver.status == 'on_trip' %}<span class="badge badge-blue">On Trip</span>
-          {% elif stat.driver.status == 'suspended' %}<span class="badge badge-red">Suspended</span>
-          {% else %}<span class="badge badge-gray">Off Duty</span>{% endif %}
-        </td>
-        <td>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <div style="flex:1;height:4px;background:rgba(255,255,255,0.06);border-radius:2px;">
-              <div style="width:{{ stat.safety_score }}%;height:100%;border-radius:2px;background:{% if stat.safety_score>=90 %}#10B981{% elif stat.safety_score>=75 %}#FBBF24{% elif stat.safety_score>=60 %}#F59E0B{% else %}#EF4444{% endif %};"></div>
-            </div>
-            <span style="font-size:12px;color:#D1D5DB;width:32px;">{{ stat.safety_score|int }}</span>
-          </div>
-        </td>
-        <td>
-          {% set badge = stat.driver.safety_badge %}
-          {% if badge == 'excellent' %}<span class="badge badge-green">Excellent</span>
-          {% elif badge == 'good' %}<span class="badge badge-blue">Good</span>
-          {% elif badge == 'needs_attention' %}<span class="badge badge-amber">Needs Attention</span>
-          {% elif badge == 'high_risk' %}<span class="badge badge-red">High Risk</span>
-          {% else %}<span class="badge badge-red">Unsafe</span>{% endif %}
-        </td>
-        <td style="color:#34D399;">{{ stat.trips_done }}</td>
-        <td style="color:{% if stat.cancelled > 0 %}#F87171{% else %}#6B7280{% endif %};">{{ stat.cancelled }}</td>
-      </tr>
-      {% else %}
-      <tr><td colspan="7"><div class="empty-state">No driver data yet.</div></td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
+{% endif %}
 
 {% endblock %}
 
 {% block scripts %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script>
-new Chart(document.getElementById('monthlyChart').getContext('2d'), {
-  type: 'bar',
-  data: {
-    labels: {{ months | tojson }},
-    datasets: [{
-      label: 'Completed Trips',
-      data: {{ month_trips | tojson }},
-      backgroundColor: 'rgba(99,102,241,0.6)',
-      borderColor: '#6366F1',
-      borderWidth: 1,
-      borderRadius: 5,
-    }]
-  },
-  options: {
-    responsive: true,
-    plugins: { legend: { display: false } },
-    scales: {
-      x: { grid: { color: 'rgba(128,128,128,0.08)' }, ticks: { color: '#6B7280', font: { size: 11 } } },
-      y: { beginAtZero: true, grid: { color: 'rgba(128,128,128,0.08)' }, ticks: { color: '#6B7280', font: { size: 11 }, stepSize: 1 } }
-    }
+  function openCompleteModal() {
+    const modal = document.getElementById('completeModal');
+    if (modal) modal.classList.add('open');
   }
-});
+  function closeCompleteModal() {
+    const modal = document.getElementById('completeModal');
+    if (modal) modal.classList.remove('open');
+  }
+  {% if show_complete_modal %}
+  document.addEventListener('DOMContentLoaded', function() { openCompleteModal(); });
+  {% endif %}
 </script>
+
+<style>
+  .btn-action {
+    display:inline-flex; align-items:center; gap:7px;
+    padding:9px 18px; background:#6366F1; color:#fff;
+    border:none; border-radius:9px; font-size:13px; font-weight:500;
+    cursor:pointer; transition:background 0.15s, transform 0.1s;
+    white-space:nowrap; flex-shrink:0; text-decoration:none;
+  }
+  .btn-action svg { width:15px; height:15px; }
+  .btn-action:hover { background:#4F46E5; }
+  .btn-action:active { transform:scale(0.98); }
+
+  .warn-banner { display:flex; align-items:center; gap:8px; padding:10px 14px; border-radius:8px; background:rgba(255,255,255,0.03); border:0.5px solid rgba(255,255,255,0.08); }
+  .warn-banner-success { background:rgba(16,185,129,0.08); border:0.5px solid rgba(16,185,129,0.25); color:#6EE7B7; }
+  .warn-banner-error   { background:rgba(239,68,68,0.08);  border:0.5px solid rgba(239,68,68,0.25);  color:#FCA5A5; }
+</style>
 {% endblock %}
