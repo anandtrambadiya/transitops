@@ -1,0 +1,345 @@
+{% extends 'base.html' %}
+{% block title %}Vehicle Registry{% endblock %}
+{% block page_title %}Vehicle Registry{% endblock %}
+
+{% block content %}
+
+{# ── Flash messages ── #}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div style="margin-bottom:16px; display:flex; flex-direction:column; gap:8px;">
+      {% for category, message in messages %}
+        <div class="warn-banner {% if category == 'success' %}warn-banner-success{% elif category == 'error' %}warn-banner-error{% endif %}">
+          {% if category == 'success' %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#34D399"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          {% elif category == 'error' %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#F87171"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          {% else %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          {% endif %}
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+{# ── Page header ── #}
+<div class="page-header">
+  <div>
+    <div class="page-title">Vehicle Registry</div>
+    <div class="page-sub">Manage your fleet — register, track, and retire vehicles</div>
+  </div>
+  <button class="btn-action" onclick="openModal()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Add Vehicle
+  </button>
+</div>
+
+{# ── Status summary cards ── #}
+<div class="vehicle-stats-row">
+  {% set total     = vehicles|length %}
+  {% set available = vehicles|selectattr('status','eq','available')|list|length %}
+  {% set on_trip   = vehicles|selectattr('status','eq','on_trip')|list|length %}
+  {% set in_shop   = vehicles|selectattr('status','eq','in_shop')|list|length %}
+  {% set retired   = vehicles|selectattr('status','eq','retired')|list|length %}
+
+  <div class="vstat-card">
+    <div class="vstat-label">Total</div>
+    <div class="vstat-value">{{ total }}</div>
+    <div class="vstat-bar" style="background:#6366F1; width:100%;"></div>
+  </div>
+  <div class="vstat-card">
+    <div class="vstat-label">Available</div>
+    <div class="vstat-value" style="color:#34D399;">{{ available }}</div>
+    <div class="vstat-bar" style="background:#10B981; width:{{ (available/total*100)|int if total else 0 }}%;"></div>
+  </div>
+  <div class="vstat-card">
+    <div class="vstat-label">On Trip</div>
+    <div class="vstat-value" style="color:#818CF8;">{{ on_trip }}</div>
+    <div class="vstat-bar" style="background:#6366F1; width:{{ (on_trip/total*100)|int if total else 0 }}%;"></div>
+  </div>
+  <div class="vstat-card">
+    <div class="vstat-label">In Shop</div>
+    <div class="vstat-value" style="color:#FCD34D;">{{ in_shop }}</div>
+    <div class="vstat-bar" style="background:#F59E0B; width:{{ (in_shop/total*100)|int if total else 0 }}%;"></div>
+  </div>
+  <div class="vstat-card">
+    <div class="vstat-label">Retired</div>
+    <div class="vstat-value" style="color:#9CA3AF;">{{ retired }}</div>
+    <div class="vstat-bar" style="background:#6B7280; width:{{ (retired/total*100)|int if total else 0 }}%;"></div>
+  </div>
+</div>
+
+{# ── Filters ── #}
+<form method="get" action="{{ url_for('vehicles.list_vehicles') }}" class="filters-row filters-row-with-action" style="margin-bottom:16px;">
+  <div class="filter-search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input type="text" name="q" placeholder="Search by name or reg. number…" value="{{ filters.q }}">
+  </div>
+  <div class="filter-group">
+    <div class="select-wrap">
+      <select name="status">
+        <option value="">All Status</option>
+        <option value="available" {% if filters.status == 'available' %}selected{% endif %}>Available</option>
+        <option value="on_trip"   {% if filters.status == 'on_trip'   %}selected{% endif %}>On Trip</option>
+        <option value="in_shop"   {% if filters.status == 'in_shop'   %}selected{% endif %}>In Shop</option>
+        <option value="retired"   {% if filters.status == 'retired'   %}selected{% endif %}>Retired</option>
+      </select>
+    </div>
+  </div>
+  <div class="filter-group">
+    <div class="select-wrap">
+      <select name="type">
+        <option value="">All Types</option>
+        <option value="van"        {% if filters.type == 'van'        %}selected{% endif %}>Van</option>
+        <option value="truck"      {% if filters.type == 'truck'      %}selected{% endif %}>Truck</option>
+        <option value="mini_truck" {% if filters.type == 'mini_truck' %}selected{% endif %}>Mini Truck</option>
+        <option value="tempo"      {% if filters.type == 'tempo'      %}selected{% endif %}>Tempo</option>
+      </select>
+    </div>
+  </div>
+  <div class="filter-group">
+    <input type="text" name="region" placeholder="Region…" value="{{ filters.region }}"
+           style="background:#0D1117; border:1px solid rgba(255,255,255,0.08); border-radius:8px; color:#F9FAFB; font-size:13px; padding:8px 12px; height:36px; outline:none;">
+  </div>
+  <button type="submit" class="btn-filter">Filter</button>
+  {% if filters.q or filters.status or filters.type or filters.region %}
+    <a href="{{ url_for('vehicles.list_vehicles') }}" class="btn-filter-reset">Clear</a>
+  {% endif %}
+</form>
+
+{# ── Main table ── #}
+<div class="table-card">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Registration</th>
+        <th>Vehicle</th>
+        <th>Type</th>
+        <th>Max Load</th>
+        <th>Odometer</th>
+        <th>Region</th>
+        <th>Status</th>
+        <th style="text-align:right;">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for v in vehicles %}
+      <tr class="row-clickable" onclick="loadDetail({{ v.id }})">
+
+        <td><span class="mono">{{ v.registration_number }}</span></td>
+
+        <td>
+          <div style="font-weight:500; color:#F9FAFB;">{{ v.name }}</div>
+          {% if v.model %}<div style="font-size:11px; color:#4B5563; margin-top:2px;">{{ v.model }}</div>{% endif %}
+        </td>
+
+        <td style="color:#9CA3AF; text-transform:capitalize;">{{ v.vehicle_type|replace('_',' ') }}</td>
+
+        <td style="color:#D1D5DB;">{{ v.max_load_kg|int }} kg</td>
+
+        <td style="color:#D1D5DB;">{{ '{:,.0f}'.format(v.odometer_km) }} km</td>
+
+        <td style="color:#6B7280;">{{ v.region or '—' }}</td>
+
+        <td>
+          {% if v.status == 'available' %}
+            <span class="badge badge-green">
+              <span class="pulse-dot green" style="margin-right:5px;"></span>Available
+            </span>
+          {% elif v.status == 'on_trip' %}
+            <span class="badge badge-indigo">
+              <span class="pulse-dot" style="background:#818CF8; margin-right:5px; animation:pulse 1.8s infinite;"></span>On Trip
+            </span>
+          {% elif v.status == 'in_shop' %}
+            <span class="badge badge-amber">
+              <span class="pulse-dot amber" style="margin-right:5px;"></span>In Shop
+            </span>
+          {% else %}
+            <span class="badge badge-gray">Retired</span>
+          {% endif %}
+        </td>
+
+        <td onclick="event.stopPropagation()">
+          <div style="display:flex; justify-content:flex-end; gap:6px;">
+            <a href="{{ url_for('vehicles.edit_vehicle', vehicle_id=v.id) }}"
+               class="tbl-btn tbl-btn-edit" title="Edit">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              Edit
+            </a>
+            {% if v.status != 'retired' %}
+            <form method="post" action="{{ url_for('vehicles.retire_vehicle', vehicle_id=v.id) }}"
+                  onsubmit="return confirm('Retire {{ v.name }}? This cannot be undone.')">
+              <button type="submit" class="tbl-btn tbl-btn-retire" title="Retire">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+                Retire
+              </button>
+            </form>
+            {% else %}
+            <span class="tbl-btn" style="opacity:0.3; cursor:not-allowed;">Retired</span>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="8">
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:40px;height:40px;color:#374151;margin:0 auto 12px;display:block;"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            {% if filters.q or filters.status or filters.type or filters.region %}
+              No vehicles match your filters. <a href="{{ url_for('vehicles.list_vehicles') }}" style="color:#6366F1;">Clear filters</a>
+            {% else %}
+              No vehicles registered yet. <button onclick="openModal()" style="background:none;border:none;color:#6366F1;cursor:pointer;font-size:13px;">Add your first vehicle</button>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="rule-note">
+  ⚠ Vehicles with status <strong>In Shop</strong> or <strong>Retired</strong> are automatically excluded from trip dispatch.
+</div>
+
+{# ── Detail side panel ── #}
+<div id="detail-panel" class="detail-panel">
+  <div class="detail-panel-header">
+    <span class="detail-panel-title">Vehicle Details</span>
+    <button class="modal-close" onclick="closeDetail()">✕</button>
+  </div>
+  <div id="detail-content" class="detail-panel-body">
+    <div class="detail-loading">
+      <div class="spin" style="width:20px;height:20px;border:2px solid rgba(255,255,255,0.1);border-top-color:#6366F1;border-radius:50%;display:inline-block;"></div>
+      <span style="margin-left:10px;color:#6B7280;font-size:13px;">Loading…</span>
+    </div>
+  </div>
+</div>
+
+{# ── Add / Edit Modal ── #}
+<div class="modal-overlay {% if show_modal %}open{% endif %}" id="vehicleModal" onclick="if(event.target===this) closeModal()">
+  <div class="modal-card">
+    {% include 'vehicles/_form.html' %}
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vehicles.js') }}"></script>
+<script>
+  {% if show_modal %}openModal();{% endif %}
+
+  function openModal() {
+    document.getElementById('vehicleModal').classList.add('open');
+  }
+  function closeModal() {
+    document.getElementById('vehicleModal').classList.remove('open');
+  }
+  function loadDetail(id) {
+    const panel = document.getElementById('detail-panel');
+    const content = document.getElementById('detail-content');
+    panel.classList.add('open');
+    content.innerHTML = '<div class="detail-loading"><div class="spin" style="width:20px;height:20px;border:2px solid rgba(255,255,255,0.1);border-top-color:#6366F1;border-radius:50%;display:inline-block;"></div><span style="margin-left:10px;color:#6B7280;font-size:13px;">Loading…</span></div>';
+    fetch(`/vehicles/${id}/detail`)
+      .then(r => r.text())
+      .then(html => { content.innerHTML = html; })
+      .catch(() => { content.innerHTML = '<p style="color:#F87171;padding:16px;">Failed to load details.</p>'; });
+  }
+  function closeDetail() {
+    document.getElementById('detail-panel').classList.remove('open');
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closeModal(); closeDetail(); }
+  });
+</script>
+
+<style>
+  /* ── Page-specific extras (scoped to vehicle page) ── */
+  .vehicle-stats-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .vstat-card {
+    background: #161B27;
+    border: 0.5px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 14px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .vstat-label { font-size:11px; font-weight:500; color:#4B5563; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:6px; }
+  .vstat-value { font-size:26px; font-weight:700; color:#F9FAFB; letter-spacing:-1px; margin-bottom:12px; }
+  .vstat-bar { position:absolute; bottom:0; left:0; height:3px; border-radius:0 0 10px 10px; transition:width 0.6s ease; max-width:100%; }
+
+  .btn-action {
+    display:inline-flex; align-items:center; gap:7px;
+    padding:9px 18px; background:#6366F1; color:#fff;
+    border:none; border-radius:9px; font-size:13px; font-weight:500;
+    cursor:pointer; transition:background 0.15s, transform 0.1s;
+    white-space:nowrap; flex-shrink:0;
+  }
+  .btn-action svg { width:15px; height:15px; }
+  .btn-action:hover { background:#4F46E5; }
+  .btn-action:active { transform:scale(0.98); }
+
+  .filter-search {
+    display:flex; align-items:center; gap:8px;
+    background:#161B27; border:1px solid rgba(255,255,255,0.08);
+    border-radius:8px; padding:0 12px; height:36px; flex:1; max-width:280px;
+  }
+  .filter-search svg { width:14px; height:14px; color:#4B5563; flex-shrink:0; }
+  .filter-search input { background:none; border:none; outline:none; color:#F9FAFB; font-size:13px; width:100%; }
+  .filter-search input::placeholder { color:#4B5563; }
+
+  .btn-filter {
+    height:36px; padding:0 16px; background:#161B27;
+    border:1px solid rgba(255,255,255,0.08); border-radius:8px;
+    color:#D1D5DB; font-size:13px; cursor:pointer;
+    transition:border-color 0.15s, color 0.15s;
+  }
+  .btn-filter:hover { border-color:#6366F1; color:#818CF8; }
+  .btn-filter-reset {
+    height:36px; padding:0 14px; background:none;
+    border:none; color:#6B7280; font-size:13px; cursor:pointer; display:flex; align-items:center;
+  }
+  .btn-filter-reset:hover { color:#F87171; }
+
+  .tbl-btn {
+    display:inline-flex; align-items:center; gap:5px;
+    padding:5px 11px; border-radius:7px; font-size:12px;
+    font-weight:500; cursor:pointer; border:none;
+    transition:background 0.15s; white-space:nowrap;
+  }
+  .tbl-btn svg { width:12px; height:12px; }
+  .tbl-btn-edit { background:rgba(99,102,241,0.12); color:#818CF8; text-decoration:none; }
+  .tbl-btn-edit:hover { background:rgba(99,102,241,0.22); }
+  .tbl-btn-retire { background:rgba(239,68,68,0.1); color:#F87171; }
+  .tbl-btn-retire:hover { background:rgba(239,68,68,0.2); }
+
+  /* ── Detail panel ── */
+  .detail-panel {
+    position:fixed; top:56px; right:-420px; width:400px;
+    height:calc(100vh - 56px); background:#161B27;
+    border-left:1px solid rgba(255,255,255,0.07);
+    transition:right 0.25s ease; z-index:50; overflow-y:auto;
+  }
+  .detail-panel.open { right:0; }
+  .detail-panel-header {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 20px; border-bottom:1px solid rgba(255,255,255,0.06);
+    position:sticky; top:0; background:#161B27; z-index:1;
+  }
+  .detail-panel-title { font-size:14px; font-weight:600; color:#F9FAFB; }
+  .detail-panel-body { padding:20px; }
+  .detail-loading { display:flex; align-items:center; padding:24px 0; }
+
+  /* ── Flash variants ── */
+  .warn-banner-success { background:rgba(16,185,129,0.08); border:0.5px solid rgba(16,185,129,0.25); color:#6EE7B7; }
+  .warn-banner-error   { background:rgba(239,68,68,0.08);  border:0.5px solid rgba(239,68,68,0.25);  color:#FCA5A5; }
+</style>
+{% endblock %}

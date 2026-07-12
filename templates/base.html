@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
@@ -25,57 +25,67 @@
 
       {% set role = session.get('role', '') %}
       <nav class="sidebar-nav">
-        {% if role in ['fleet_manager', 'dispatcher', 'safety_officer', 'financial_analyst'] %}
-        <a href="/dashboard" class="nav-item {% if active_page == 'dashboard' %}active{% endif %}">
+
+        {% if role in ['fleet_manager','dispatcher','safety_officer','financial_analyst'] %}
+        <a href="/dashboard" class="nav-item {% if active_page=='dashboard' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
           Dashboard
         </a>
         {% endif %}
-        {% if role in ['fleet_manager', 'dispatcher'] %}
-        <a href="/fleet" class="nav-item {% if active_page == 'fleet' %}active{% endif %}">
+
+        {% if role in ['fleet_manager','dispatcher'] %}
+        <a href="/vehicles" class="nav-item {% if active_page=='vehicles' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
           Vehicles
         </a>
         {% endif %}
-        {% if role in ['fleet_manager', 'dispatcher', 'safety_officer'] %}
-        <a href="/drivers" class="nav-item {% if active_page == 'drivers' %}active{% endif %}">
+
+        {% if role in ['fleet_manager','dispatcher','safety_officer'] %}
+        <a href="/drivers" class="nav-item {% if active_page=='drivers' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
           Drivers
         </a>
         {% endif %}
-        {% if role in ['fleet_manager', 'dispatcher'] %}
-        <a href="/trips" class="nav-item {% if active_page == 'trips' %}active{% endif %}">
+
+        {% if role in ['fleet_manager','dispatcher','safety_officer','financial_analyst'] %}
+        <a href="/trips" class="nav-item {% if active_page=='trips' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
           Trips
         </a>
         {% endif %}
-        {% if role in ['fleet_manager', 'safety_officer'] %}
-        <a href="/maintenance" class="nav-item {% if active_page == 'maintenance' %}active{% endif %}">
+
+        {% if role in ['fleet_manager','dispatcher'] %}
+        <a href="/maintenance" class="nav-item {% if active_page=='maintenance' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
           Maintenance
         </a>
         {% endif %}
-        {% if role in ['fleet_manager', 'financial_analyst'] %}
-        <a href="/fuel" class="nav-item {% if active_page == 'fuel' %}active{% endif %}">
+
+        {% if role in ['fleet_manager','financial_analyst'] %}
+        <a href="/fuel" class="nav-item {% if active_page=='fuel' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22V8a2 2 0 012-2h6a2 2 0 012 2v14"/><path d="M3 22h10M13 8h2a2 2 0 012 2v3a2 2 0 002 2h0a2 2 0 002-2V9.83a2 2 0 00-.59-1.42L19 6"/><path d="M3 14h10"/></svg>
           Fuel & Expenses
         </a>
         {% endif %}
-        {% if role in ['fleet_manager', 'dispatcher'] %}
-        <a href="/map" class="nav-item {% if active_page == 'map' %}active{% endif %}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
-          Live Map
-        </a>
-        {% endif %}
-        {% if role in ['fleet_manager', 'safety_officer', 'financial_analyst'] %}
-        <a href="/reports" class="nav-item {% if active_page == 'reports' %}active{% endif %}">
+
+        {% if role in ['fleet_manager','financial_analyst','safety_officer'] %}
+        <a href="/reports" class="nav-item {% if active_page=='reports' %}active{% endif %}">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
           Reports
         </a>
         {% endif %}
+
+        {% if role == 'driver' %}
+        <a href="/my-trips" class="nav-item {% if active_page=='my_trips' %}active{% endif %}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+          My Trips
+        </a>
+        {% endif %}
+
       </nav>
 
       <div class="sidebar-footer">
+        <div class="sidebar-role-badge">{{ role.replace('_',' ').title() }}</div>
         <a href="/logout" class="nav-item nav-logout">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           Sign out
@@ -92,9 +102,18 @@
           <span class="page-title">{% block page_title %}{% endblock %}</span>
         </div>
         <div class="topbar-right">
+          <!-- Theme toggle -->
+          <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Toggle theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>
+          </button>
+          <!-- User chip -->
           <div class="user-chip">
-            <div class="user-avatar">{{ session.get('role', 'U')[0].upper() }}</div>
-            <span class="user-role">{{ session.get('role', '').replace('_', ' ').title() }}</span>
+            <div class="user-avatar">{{ session.get('user_name','U')[0].upper() }}</div>
+            <div class="user-info">
+              <span class="user-name-text">{{ session.get('user_name','User') }}</span>
+              <span class="user-role">{{ session.get('role','').replace('_',' ').title() }}</span>
+            </div>
           </div>
         </div>
       </header>

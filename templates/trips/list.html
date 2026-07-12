@@ -1,0 +1,212 @@
+{% extends 'base.html' %}
+{% block title %}Trip Management{% endblock %}
+{% block page_title %}Trip Management{% endblock %}
+
+{% block content %}
+
+{# ── Flash messages ── #}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div style="margin-bottom:16px; display:flex; flex-direction:column; gap:8px;">
+      {% for category, message in messages %}
+        <div class="warn-banner {% if category == 'success' %}warn-banner-success{% elif category == 'error' %}warn-banner-error{% endif %}">
+          {% if category == 'success' %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#34D399"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          {% elif category == 'error' %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#F87171"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          {% endif %}
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+{# ── Page header ── #}
+<div class="page-header">
+  <div>
+    <div class="page-title">Trip Logs</div>
+    <div class="page-sub">Create, schedule, dispatch, and track transport routes</div>
+  </div>
+  {% if session.get('role') in ['dispatcher', 'fleet_manager'] %}
+  <a href="{{ url_for('trips.create_trip_form') }}" class="btn-action" style="text-decoration:none;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Create Trip
+  </a>
+  {% endif %}
+</div>
+
+{# ── Filters ── #}
+<form method="get" action="{{ url_for('trips.list_trips') }}" class="filters-row filters-row-with-action" style="margin-bottom:16px;">
+  <div class="filter-search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input type="text" name="q" placeholder="Search by source/destination…" value="{{ filters.q }}">
+  </div>
+  
+  <div class="filter-group">
+    <div class="select-wrap">
+      <select name="status">
+        <option value="">All Statuses</option>
+        <option value="draft"      {% if filters.status == 'draft' %}selected{% endif %}>Draft</option>
+        <option value="dispatched" {% if filters.status == 'dispatched' %}selected{% endif %}>Dispatched</option>
+        <option value="completed"  {% if filters.status == 'completed' %}selected{% endif %}>Completed</option>
+        <option value="cancelled"  {% if filters.status == 'cancelled' %}selected{% endif %}>Cancelled</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="filter-group">
+    <div class="select-wrap">
+      <select name="vehicle_id">
+        <option value="">All Vehicles</option>
+        {% for v in vehicles %}
+          <option value="{{ v.id }}" {% if filters.vehicle_id|string == v.id|string %}selected{% endif %}>{{ v.name }} ({{ v.registration_number }})</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="filter-group">
+    <div class="select-wrap">
+      <select name="driver_id">
+        <option value="">All Drivers</option>
+        {% for d in drivers %}
+          <option value="{{ d.id }}" {% if filters.driver_id|string == d.id|string %}selected{% endif %}>{{ d.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <button type="submit" class="btn-filter">Filter</button>
+  {% if filters.q or filters.status or filters.vehicle_id or filters.driver_id %}
+    <a href="{{ url_for('trips.list_trips') }}" class="btn-filter-reset">Clear</a>
+  {% endif %}
+</form>
+
+{# ── Main Table ── #}
+<div class="table-card">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Trip ID</th>
+        <th>Route</th>
+        <th>Vehicle</th>
+        <th>Driver</th>
+        <th>Cargo Load</th>
+        <th>Distance</th>
+        <th>Status</th>
+        <th style="text-align:right;">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in trips %}
+      <tr class="row-clickable" onclick="window.location.href='{{ url_for('trips.trip_detail', trip_id=t.id) }}'">
+        <td><span class="mono" style="font-weight:600; color:#818CF8;">#TRP-{{ t.id }}</span></td>
+        
+        <td>
+          <div style="font-weight:500; color:#F9FAFB;">{{ t.source }}</div>
+          <div style="font-size:11px; color:#4B5563; margin-top:2px;">→ {{ t.destination }}</div>
+        </td>
+
+        <td>
+          {% if t.vehicle %}
+            <div style="color:#D1D5DB;">{{ t.vehicle.name }}</div>
+            <div class="mono" style="font-size:11px; color:#4B5563;">{{ t.vehicle.registration_number }}</div>
+          {% else %}
+            <span style="color:#4B5563;">—</span>
+          {% endif %}
+        </td>
+
+        <td>
+          {% if t.driver %}
+            <span style="color:#D1D5DB;">{{ t.driver.name }}</span>
+          {% else %}
+            <span style="color:#4B5563;">—</span>
+          {% endif %}
+        </td>
+
+        <td style="color:#D1D5DB;">{{ t.cargo_weight_kg|int }} kg</td>
+        
+        <td style="color:#D1D5DB;">{{ t.planned_distance_km|int }} km</td>
+
+        <td>
+          {% if t.status == 'draft' %}
+            <span class="badge badge-gray">Draft</span>
+          {% elif t.status == 'dispatched' %}
+            <span class="badge badge-indigo">Dispatched</span>
+          {% elif t.status == 'completed' %}
+            <span class="badge badge-green">Completed</span>
+          {% else %}
+            <span class="badge badge-red">Cancelled</span>
+          {% endif %}
+        </td>
+
+        <td onclick="event.stopPropagation()" style="text-align:right;">
+          <a href="{{ url_for('trips.trip_detail', trip_id=t.id) }}" class="tbl-btn tbl-btn-edit">
+            View Details
+          </a>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="8">
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:40px;height:40px;color:#374151;margin:0 auto 12px;display:block;"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+            {% if filters.q or filters.status or filters.vehicle_id or filters.driver_id %}
+              No trips match your filters. <a href="{{ url_for('trips.list_trips') }}" style="color:#6366F1;">Clear filters</a>
+            {% else %}
+              No trips created yet.
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .btn-action {
+    display:inline-flex; align-items:center; gap:7px;
+    padding:9px 18px; background:#6366F1; color:#fff;
+    border:none; border-radius:9px; font-size:13px; font-weight:500;
+    cursor:pointer; transition:background 0.15s, transform 0.1s;
+    white-space:nowrap; flex-shrink:0;
+  }
+  .btn-action svg { width:15px; height:15px; }
+  .btn-action:hover { background:#4F46E5; }
+  .btn-action:active { transform:scale(0.98); }
+
+  .filter-search {
+    display:flex; align-items:center; gap:8px;
+    background:#161B27; border:1px solid rgba(255,255,255,0.08);
+    border-radius:8px; padding:0 12px; height:36px; flex:1; max-width:280px;
+  }
+  .filter-search svg { width:14px; height:14px; color:#4B5563; flex-shrink:0; }
+  .filter-search input { background:none; border:none; outline:none; color:#F9FAFB; font-size:13px; width:100%; }
+  .filter-search input::placeholder { color:#4B5563; }
+
+  .btn-filter {
+    height:36px; padding:0 16px; background:#161B27;
+    border:1px solid rgba(255,255,255,0.08); border-radius:8px;
+    color:#D1D5DB; font-size:13px; cursor:pointer;
+    transition:border-color 0.15s, color 0.15s;
+  }
+  .btn-filter:hover { border-color:#6366F1; color:#818CF8; }
+  .btn-filter-reset {
+    height:36px; padding:0 14px; background:none;
+    border:none; color:#6B7280; font-size:13px; cursor:pointer; display:flex; align-items:center;
+  }
+  .btn-filter-reset:hover { color:#F87171; }
+
+  .tbl-btn {
+    display:inline-flex; align-items:center; gap:5px;
+    padding:5px 11px; border-radius:7px; font-size:12px;
+    font-weight:500; cursor:pointer; border:none;
+    transition:background 0.15s; white-space:nowrap; text-decoration:none;
+  }
+  .tbl-btn-edit { background:rgba(99,102,241,0.12); color:#818CF8; }
+  .tbl-btn-edit:hover { background:rgba(99,102,241,0.22); }
+</style>
+
+{% endblock %}

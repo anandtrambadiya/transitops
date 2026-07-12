@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+{% block title %}Fuel & Expenses{% endblock %}
+{% block page_title %}Fuel & Expenses{% endblock %}
+
+{% block content %}
+
+{# Flash messages #}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div style="margin-bottom:16px;display:flex;flex-direction:column;gap:8px;">
+      {% for category, message in messages %}
+        <div class="warn-banner {% if category=='success' %}warn-banner-success{% elif category=='error' %}warn-banner-error{% endif %}">
+          <span>{{ message }}</span>
+          <button onclick="this.parentElement.remove()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:14px;height:14px;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+{# Page header #}
+<div class="page-header">
+  <div>
+    <div class="page-title-text">Fuel & Expenses</div>
+    <div class="page-sub">Track fuel consumption and operational expenses per vehicle</div>
+  </div>
+  <div style="display:flex;gap:10px;">
+    <button class="btn-action btn-action-secondary" onclick="openModal('expenseModal')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add Expense
+    </button>
+    <button class="btn-action" onclick="openModal('fuelModal')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Log Fuel
+    </button>
+  </div>
+</div>
+
+{# Summary KPIs #}
+{% set total_fuel_cost = fuel_logs|sum(attribute='cost') %}
+{% set total_expense = expenses|sum(attribute='amount') %}
+{% set total_liters = fuel_logs|sum(attribute='liters') %}
+<div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px;">
+  <div class="kpi-card">
+    <div class="kpi-label">Total fuel cost</div>
+    <div class="kpi-value" style="font-size:22px;">₹{{ '{:,.0f}'.format(total_fuel_cost) }}</div>
+    <div class="kpi-bar" style="background:rgba(99,102,241,0.15)"><div class="kpi-bar-fill" style="width:70%;background:#6366F1"></div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total expenses</div>
+    <div class="kpi-value" style="font-size:22px;">₹{{ '{:,.0f}'.format(total_expense) }}</div>
+    <div class="kpi-bar" style="background:rgba(245,158,11,0.12)"><div class="kpi-bar-fill" style="width:50%;background:#F59E0B"></div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total operational cost</div>
+    <div class="kpi-value" style="font-size:22px;">₹{{ '{:,.0f}'.format(total_fuel_cost + total_expense) }}</div>
+    <div class="kpi-bar" style="background:rgba(239,68,68,0.1)"><div class="kpi-bar-fill" style="width:80%;background:#EF4444"></div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total fuel (liters)</div>
+    <div class="kpi-value" style="font-size:22px;">{{ '{:,.1f}'.format(total_liters) }}L</div>
+    <div class="kpi-bar" style="background:rgba(16,185,129,0.1)"><div class="kpi-bar-fill" style="width:60%;background:#10B981"></div></div>
+  </div>
+</div>
+
+{# Vehicle filter #}
+<form method="get" action="{{ url_for('fuel.list_fuel') }}" class="filters-row" style="margin-bottom:16px;">
+  <div class="filter-group">
+    <div class="select-wrap">
+      <select name="vehicle_id" onchange="this.form.submit()">
+        <option value="">All Vehicles</option>
+        {% for v in all_vehicles %}
+        <option value="{{ v.id }}" {% if filters.vehicle_id == v.id|string %}selected{% endif %}>{{ v.name }} ({{ v.registration_number }})</option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+  {% if filters.vehicle_id %}
+  <a href="{{ url_for('fuel.list_fuel') }}" class="btn-filter-reset">Clear filter</a>
+  {% endif %}
+</form>
+
+{# Tabs #}
+<div class="tab-bar" style="margin-bottom:16px;">
+  <a href="?tab=fuel{% if filters.vehicle_id %}&vehicle_id={{ filters.vehicle_id }}{% endif %}" class="tab-btn {% if tab=='fuel' %}active{% endif %}">
+    Fuel Logs <span class="tab-count">{{ fuel_logs|length }}</span>
+  </a>
+  <a href="?tab=expenses{% if filters.vehicle_id %}&vehicle_id={{ filters.vehicle_id }}{% endif %}" class="tab-btn {% if tab=='expenses' %}active{% endif %}">
+    Expenses <span class="tab-count">{{ expenses|length }}</span>
+  </a>
+</div>
+
+{# Fuel logs table #}
+{% if tab == 'fuel' %}
+<div class="table-card">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Vehicle</th>
+        <th>Trip</th>
+        <th>Liters</th>
+        <th>Cost</th>
+        <th>Cost/L</th>
+        <th>Notes</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for f in fuel_logs %}
+      <tr>
+        <td style="color:#9CA3AF;font-size:12px;">{{ f.log_date.strftime('%d %b %Y') }}</td>
+        <td>{{ f.vehicle.name if f.vehicle else '—' }}<br><span class="mono" style="font-size:11px;">{{ f.vehicle.registration_number if f.vehicle else '' }}</span></td>
+        <td class="mono">{% if f.trip %}#{{ f.trip_id }}{% else %}—{% endif %}</td>
+        <td style="color:#D1D5DB;">{{ f.liters }}L</td>
+        <td style="color:#34D399;font-weight:500;">₹{{ '{:,.2f}'.format(f.cost) }}</td>
+        <td style="color:#9CA3AF;">₹{{ '{:.2f}'.format(f.cost/f.liters) if f.liters else '—' }}</td>
+        <td style="color:#6B7280;font-size:12px;">{{ f.notes or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7"><div class="empty-state">No fuel logs yet. <button onclick="openModal('fuelModal')" style="background:none;border:none;color:#6366F1;cursor:pointer;font-size:13px;">Log first fuel entry</button></div></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{# Expenses table #}
+{% if tab == 'expenses' %}
+<div class="table-card">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Vehicle</th>
+        <th>Category</th>
+        <th>Amount</th>
+        <th>Trip</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for e in expenses %}
+      <tr>
+        <td style="color:#9CA3AF;font-size:12px;">{{ e.expense_date.strftime('%d %b %Y') }}</td>
+        <td>{{ e.vehicle.name if e.vehicle else '—' }}<br><span class="mono" style="font-size:11px;">{{ e.vehicle.registration_number if e.vehicle else '' }}</span></td>
+        <td><span class="badge badge-gray" style="text-transform:capitalize;">{{ e.category }}</span></td>
+        <td style="color:#FCD34D;font-weight:500;">₹{{ '{:,.2f}'.format(e.amount) }}</td>
+        <td class="mono">{% if e.trip_id %}#{{ e.trip_id }}{% else %}—{% endif %}</td>
+        <td style="color:#6B7280;font-size:12px;">{{ e.description or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6"><div class="empty-state">No expenses recorded yet. <button onclick="openModal('expenseModal')" style="background:none;border:none;color:#6366F1;cursor:pointer;font-size:13px;">Add first expense</button></div></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{# ── Fuel Log Modal ── #}
+<div class="modal-overlay {% if show_fuel_modal %}open{% endif %}" id="fuelModal" onclick="if(event.target===this)closeModal('fuelModal')">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Log Fuel Entry</h3>
+      <button class="modal-close" onclick="closeModal('fuelModal')">✕</button>
+    </div>
+    <form method="post" action="{{ url_for('fuel.add_fuel') }}">
+      <div class="modal-body">
+        <div class="form-row-2">
+          <div class="field">
+            <label>Vehicle *</label>
+            <div class="select-wrap">
+              <select name="vehicle_id" required>
+                <option value="">Select vehicle</option>
+                {% for v in all_vehicles %}
+                <option value="{{ v.id }}" {% if form_data.get('vehicle_id')==v.id|string %}selected{% endif %}>{{ v.name }} ({{ v.registration_number }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% if errors.vehicle_id %}<div class="field-error">{{ errors.vehicle_id }}</div>{% endif %}
+          </div>
+          <div class="field">
+            <label>Trip (optional)</label>
+            <div class="select-wrap">
+              <select name="trip_id">
+                <option value="">No trip</option>
+                {% for t in all_trips %}
+                <option value="{{ t.id }}">#{{ t.id }} — {{ t.source }} → {{ t.destination }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Liters *</label>
+            <input type="number" name="liters" step="0.1" min="0.1" placeholder="45.5" value="{{ form_data.get('liters','') }}" required>
+            {% if errors.liters %}<div class="field-error">{{ errors.liters }}</div>{% endif %}
+          </div>
+          <div class="field">
+            <label>Cost (₹) *</label>
+            <input type="number" name="cost" step="0.01" min="0.01" placeholder="3200.00" value="{{ form_data.get('cost','') }}" required>
+            {% if errors.cost %}<div class="field-error">{{ errors.cost }}</div>{% endif %}
+          </div>
+        </div>
+        <div class="field">
+          <label>Date *</label>
+          <input type="date" name="log_date" value="{{ form_data.get('log_date', today.isoformat() if today else '') }}" required>
+        </div>
+        <div class="field">
+          <label>Notes</label>
+          <textarea name="notes" rows="2" placeholder="Pump location, receipt number…" style="width:100%;background:#0D1117;border:0.5px solid rgba(255,255,255,0.1);border-radius:9px;color:#F9FAFB;padding:10px 14px;font-size:14px;resize:vertical;outline:none;">{{ form_data.get('notes','') }}</textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-modal-cancel" onclick="closeModal('fuelModal')">Cancel</button>
+        <button type="submit" class="btn-modal-submit">Save Fuel Log</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{# ── Expense Modal ── #}
+<div class="modal-overlay {% if show_expense_modal %}open{% endif %}" id="expenseModal" onclick="if(event.target===this)closeModal('expenseModal')">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h3>Add Expense</h3>
+      <button class="modal-close" onclick="closeModal('expenseModal')">✕</button>
+    </div>
+    <form method="post" action="{{ url_for('fuel.add_expense') }}">
+      <div class="modal-body">
+        <div class="form-row-2">
+          <div class="field">
+            <label>Vehicle *</label>
+            <div class="select-wrap">
+              <select name="vehicle_id" required>
+                <option value="">Select vehicle</option>
+                {% for v in all_vehicles %}
+                <option value="{{ v.id }}">{{ v.name }} ({{ v.registration_number }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Category *</label>
+            <div class="select-wrap">
+              <select name="category" required>
+                <option value="">Select category</option>
+                <option value="toll">Toll</option>
+                <option value="parking">Parking</option>
+                <option value="driver_allowance">Driver Allowance</option>
+                <option value="repair">Repair</option>
+                <option value="cleaning">Cleaning</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="field">
+            <label>Amount (₹) *</label>
+            <input type="number" name="amount" step="0.01" min="0.01" placeholder="500.00" required>
+          </div>
+          <div class="field">
+            <label>Date *</label>
+            <input type="date" name="expense_date" value="{{ today.isoformat() if today else '' }}" required>
+          </div>
+        </div>
+        <div class="field">
+          <label>Trip (optional)</label>
+          <div class="select-wrap">
+            <select name="trip_id">
+              <option value="">No trip</option>
+              {% for t in all_trips %}
+              <option value="{{ t.id }}">#{{ t.id }} — {{ t.source }} → {{ t.destination }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Description</label>
+          <textarea name="description" rows="2" placeholder="Details about this expense…" style="width:100%;background:#0D1117;border:0.5px solid rgba(255,255,255,0.1);border-radius:9px;color:#F9FAFB;padding:10px 14px;font-size:14px;resize:vertical;outline:none;"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-modal-cancel" onclick="closeModal('expenseModal')">Cancel</button>
+        <button type="submit" class="btn-modal-submit">Save Expense</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.addEventListener('keydown', e => { if(e.key==='Escape'){ closeModal('fuelModal'); closeModal('expenseModal'); }});
+{% if show_fuel_modal %}openModal('fuelModal');{% endif %}
+{% if show_expense_modal %}openModal('expenseModal');{% endif %}
+</script>
+<style>
+.tab-bar { display:flex; gap:4px; border-bottom:0.5px solid rgba(255,255,255,0.06); padding-bottom:0; }
+.tab-btn { padding:9px 16px; font-size:13px; font-weight:500; color:#6B7280; border-bottom:2px solid transparent; text-decoration:none; transition:color 0.15s,border-color 0.15s; margin-bottom:-0.5px; }
+.tab-btn:hover { color:#D1D5DB; }
+.tab-btn.active { color:#818CF8; border-bottom-color:#6366F1; }
+.tab-count { display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;background:rgba(99,102,241,0.15);border-radius:10px;font-size:10px;color:#818CF8;margin-left:6px; }
+</style>
+{% endblock %}

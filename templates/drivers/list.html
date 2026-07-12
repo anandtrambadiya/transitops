@@ -1,0 +1,371 @@
+{% extends 'base.html' %}
+{% block title %}Driver Registry{% endblock %}
+{% block page_title %}Driver Registry{% endblock %}
+
+{% block content %}
+
+{# ── Flash messages ── #}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div style="margin-bottom:16px; display:flex; flex-direction:column; gap:8px;">
+      {% for category, message in messages %}
+        <div class="warn-banner {% if category == 'success' %}warn-banner-success{% elif category == 'error' %}warn-banner-error{% endif %}">
+          {% if category == 'success' %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#34D399"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          {% elif category == 'error' %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#F87171"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          {% endif %}
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+{# ── Page header ── #}
+<div class="page-header">
+  <div>
+    <div class="page-title">Driver Registry</div>
+    <div class="page-sub">Manage driver accounts, license compliance, and safety scores</div>
+  </div>
+  {% if session.get('role') in ['safety_officer', 'fleet_manager'] %}
+  <button class="btn-action" onclick="openModal()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Add Driver
+  </button>
+  {% endif %}
+</div>
+
+{# ── Status summary cards ── #}
+<div class="driver-stats-row">
+  {% set total     = drivers|length %}
+  {% set available = drivers|selectattr('status','eq','available')|list|length %}
+  {% set on_trip   = drivers|selectattr('status','eq','on_trip')|list|length %}
+  {% set suspended = drivers|selectattr('status','eq','suspended')|list|length %}
+  
+  {# Count expired licenses #}
+  {% set expired_count = 0 %}
+  {% for d in drivers %}
+    {% if not d.is_license_valid %}
+      {% set expired_count = expired_count + 1 %}
+    {% endif %}
+  {% endfor %}
+
+  <div class="vstat-card">
+    <div class="vstat-label">Total Drivers</div>
+    <div class="vstat-value">{{ total }}</div>
+    <div class="vstat-bar" style="background:#6366F1; width:100%;"></div>
+  </div>
+  <div class="vstat-card">
+    <div class="vstat-label">Available</div>
+    <div class="vstat-value" style="color:#34D399;">{{ available }}</div>
+    <div class="vstat-bar" style="background:#10B981; width:{{ (available/total*100)|int if total else 0 }}%;"></div>
+  </div>
+  <div class="vstat-card">
+    <div class="vstat-label">On Trip</div>
+    <div class="vstat-value" style="color:#818CF8;">{{ on_trip }}</div>
+    <div class="vstat-bar" style="background:#6366F1; width:{{ (on_trip/total*100)|int if total else 0 }}%;"></div>
+  </div>
+  <div class="vstat-card">
+    <div class="vstat-label">Suspended</div>
+    <div class="vstat-value" style="color:#FCA5A5;">{{ suspended }}</div>
+    <div class="vstat-bar" style="background:#EF4444; width:{{ (suspended/total*100)|int if total else 0 }}%;"></div>
+  </div>
+  <div class="vstat-card">
+    <div class="vstat-label">Expired License</div>
+    <div class="vstat-value" style="color:#FBBF24;">{{ expired_count }}</div>
+    <div class="vstat-bar" style="background:#F59E0B; width:{{ (expired_count/total*100)|int if total else 0 }}%;"></div>
+  </div>
+</div>
+
+{# ── Filters ── #}
+<form method="get" action="{{ url_for('drivers.list_drivers') }}" class="filters-row filters-row-with-action" style="margin-bottom:16px;">
+  <div class="filter-search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input type="text" name="q" placeholder="Search by name or license number…" value="{{ filters.q }}">
+  </div>
+  <div class="filter-group">
+    <div class="select-wrap">
+      <select name="status">
+        <option value="">All Status</option>
+        <option value="available" {% if filters.status == 'available' %}selected{% endif %}>Available</option>
+        <option value="on_trip"   {% if filters.status == 'on_trip'   %}selected{% endif %}>On Trip</option>
+        <option value="off_duty"  {% if filters.status == 'off_duty'  %}selected{% endif %}>Off Duty</option>
+        <option value="suspended" {% if filters.status == 'suspended' %}selected{% endif %}>Suspended</option>
+      </select>
+    </div>
+  </div>
+  <div class="filter-group">
+    <div class="select-wrap">
+      <select name="expiry">
+        <option value="">All Licenses</option>
+        <option value="expiring" {% if filters.expiry == 'expiring' %}selected{% endif %}>Expiring Soon (90d)</option>
+        <option value="expired"  {% if filters.expiry == 'expired'  %}selected{% endif %}>Expired</option>
+      </select>
+    </div>
+  </div>
+  <button type="submit" class="btn-filter">Filter</button>
+  {% if filters.q or filters.status or filters.expiry %}
+    <a href="{{ url_for('drivers.list_drivers') }}" class="btn-filter-reset">Clear</a>
+  {% endif %}
+</form>
+
+{# ── Main table ── #}
+<div class="table-card">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Driver Name</th>
+        <th>License Number</th>
+        <th>Category</th>
+        <th>Expiry Date</th>
+        <th>Contact</th>
+        <th>Safety Score</th>
+        <th>Status</th>
+        <th style="text-align:right;">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in drivers %}
+      <tr class="row-clickable" onclick="loadDetail({{ d.id }})">
+
+        <td>
+          <div style="font-weight:500; color:#F9FAFB;">{{ d.name }}</div>
+          {% if d.user %}<div style="font-size:11px; color:#4B5563; margin-top:2px;">{{ d.user.email }}</div>{% endif %}
+        </td>
+
+        <td><span class="mono">{{ d.license_number }}</span></td>
+
+        <td style="color:#9CA3AF;">{{ d.license_category or '—' }}</td>
+
+        <td>
+          {% set warning = d.license_expiry_warning %}
+          {% if warning == 'expired' %}
+            <span class="badge badge-red" style="font-weight:600;">{{ d.license_expiry.strftime('%d %b %Y') }} (Expired)</span>
+          {% elif warning == 'critical' %}
+            <span class="badge badge-amber" style="font-weight:600;">{{ d.license_expiry.strftime('%d %b %Y') }} ({{ d.days_until_license_expiry }}d left)</span>
+          {% elif warning == 'warning' %}
+            <span class="badge badge-amber">{{ d.license_expiry.strftime('%d %b %Y') }}</span>
+          {% else %}
+            <span style="color:#D1D5DB;">{{ d.license_expiry.strftime('%d %b %Y') }}</span>
+          {% endif %}
+        </td>
+
+        <td style="color:#D1D5DB;">{{ d.contact_number or '—' }}</td>
+
+        <td>
+          {% if d.safety_score >= 85 %}
+            <span style="color:#34D399; font-weight:600;">{{ d.safety_score|int }}/100</span>
+          {% elif d.safety_score >= 70 %}
+            <span style="color:#FBBF24; font-weight:600;">{{ d.safety_score|int }}/100</span>
+          {% else %}
+            <span style="color:#F87171; font-weight:600;">{{ d.safety_score|int }}/100</span>
+          {% endif %}
+        </td>
+
+        <td>
+          {% if d.status == 'available' %}
+            {% if d.is_license_valid %}
+              <span class="badge badge-green">
+                <span class="pulse-dot green" style="margin-right:5px;"></span>Available
+              </span>
+            {% else %}
+              <span class="badge badge-red">Invalid License</span>
+            {% endif %}
+          {% elif d.status == 'on_trip' %}
+            <span class="badge badge-indigo">
+              <span class="pulse-dot" style="background:#818CF8; margin-right:5px; animation:pulse 1.8s infinite;"></span>On Trip
+            </span>
+          {% elif d.status == 'off_duty' %}
+            <span class="badge badge-gray">Off Duty</span>
+          {% else %}
+            <span class="badge badge-red">Suspended</span>
+          {% endif %}
+        </td>
+
+        <td onclick="event.stopPropagation()">
+          <div style="display:flex; justify-content:flex-end; gap:6px;">
+            {% if session.get('role') in ['safety_officer', 'fleet_manager'] %}
+              <a href="{{ url_for('drivers.edit_driver', driver_id=d.id) }}"
+                 class="tbl-btn tbl-btn-edit" title="Edit">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                Edit
+              </a>
+              {% if d.status != 'suspended' %}
+                <form method="post" action="{{ url_for('drivers.suspend_driver', driver_id=d.id) }}" style="display:inline;">
+                  <button type="submit" class="tbl-btn tbl-btn-retire" title="Suspend" {% if d.status == 'on_trip' %}disabled style="opacity:0.5; cursor:not-allowed;"{% endif %}>
+                    Suspend
+                  </button>
+                </form>
+              {% else %}
+                <form method="post" action="{{ url_for('drivers.unsuspend_driver', driver_id=d.id) }}" style="display:inline;">
+                  <button type="submit" class="tbl-btn tbl-btn-edit" style="background:rgba(16,185,129,0.12); color:#34D399;" title="Unsuspend">
+                    Activate
+                  </button>
+                </form>
+              {% endif %}
+            {% else %}
+              <span class="tbl-btn" style="opacity:0.3; cursor:not-allowed;">View Only</span>
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% else %}
+      <tr>
+        <td colspan="8">
+          <div class="empty-state">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="width:40px;height:40px;color:#374151;margin:0 auto 12px;display:block;"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            {% if filters.q or filters.status or filters.expiry %}
+              No drivers match your filters. <a href="{{ url_for('drivers.list_drivers') }}" style="color:#6366F1;">Clear filters</a>
+            {% else %}
+              No drivers registered yet.
+            {% endif %}
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="rule-note">
+  ⚠ Drivers with status <strong>Suspended</strong> or with an <strong>Expired License</strong> cannot be assigned to trips.
+</div>
+
+{# ── Detail side panel ── #}
+<div id="detail-panel" class="detail-panel">
+  <div class="detail-panel-header">
+    <span class="detail-panel-title">Driver Details</span>
+    <button class="modal-close" onclick="closeDetail()">✕</button>
+  </div>
+  <div id="detail-content" class="detail-panel-body">
+    <div class="detail-loading">
+      <div class="spin" style="width:20px;height:20px;border:2px solid rgba(255,255,255,0.1);border-top-color:#6366F1;border-radius:50%;display:inline-block;"></div>
+      <span style="margin-left:10px;color:#6B7280;font-size:13px;">Loading…</span>
+    </div>
+  </div>
+</div>
+
+{# ── Add / Edit Modal ── #}
+<div class="modal-overlay {% if show_modal %}open{% endif %}" id="driverModal" onclick="if(event.target===this) closeModal()">
+  <div class="modal-card">
+    {% include 'drivers/_form.html' %}
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  {% if show_modal %}openModal();{% endif %}
+
+  function openModal() {
+    document.getElementById('driverModal').classList.add('open');
+  }
+  function closeModal() {
+    document.getElementById('driverModal').classList.remove('open');
+  }
+  function loadDetail(id) {
+    const panel = document.getElementById('detail-panel');
+    const content = document.getElementById('detail-content');
+    panel.classList.add('open');
+    content.innerHTML = '<div class="detail-loading"><div class="spin" style="width:20px;height:20px;border:2px solid rgba(255,255,255,0.1);border-top-color:#6366F1;border-radius:50%;display:inline-block;"></div><span style="margin-left:10px;color:#6B7280;font-size:13px;">Loading…</span></div>';
+    fetch(`/drivers/${id}/detail`)
+      .then(r => r.text())
+      .then(html => { content.innerHTML = html; })
+      .catch(() => { content.innerHTML = '<p style="color:#F87171;padding:16px;">Failed to load details.</p>'; });
+  }
+  function closeDetail() {
+    document.getElementById('detail-panel').classList.remove('open');
+  }
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { closeModal(); closeDetail(); }
+  });
+</script>
+
+<style>
+  .driver-stats-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .vstat-card {
+    background: #161B27;
+    border: 0.5px solid rgba(255,255,255,0.06);
+    border-radius: 10px;
+    padding: 14px 16px;
+    position: relative;
+    overflow: hidden;
+  }
+  .vstat-label { font-size:11px; font-weight:500; color:#4B5563; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:6px; }
+  .vstat-value { font-size:26px; font-weight:700; color:#F9FAFB; letter-spacing:-1px; margin-bottom:12px; }
+  .vstat-bar { position:absolute; bottom:0; left:0; height:3px; border-radius:0 0 10px 10px; transition:width 0.6s ease; max-width:100%; }
+
+  .btn-action {
+    display:inline-flex; align-items:center; gap:7px;
+    padding:9px 18px; background:#6366F1; color:#fff;
+    border:none; border-radius:9px; font-size:13px; font-weight:500;
+    cursor:pointer; transition:background 0.15s, transform 0.1s;
+    white-space:nowrap; flex-shrink:0;
+  }
+  .btn-action svg { width:15px; height:15px; }
+  .btn-action:hover { background:#4F46E5; }
+  .btn-action:active { transform:scale(0.98); }
+
+  .filter-search {
+    display:flex; align-items:center; gap:8px;
+    background:#161B27; border:1px solid rgba(255,255,255,0.08);
+    border-radius:8px; padding:0 12px; height:36px; flex:1; max-width:280px;
+  }
+  .filter-search svg { width:14px; height:14px; color:#4B5563; flex-shrink:0; }
+  .filter-search input { background:none; border:none; outline:none; color:#F9FAFB; font-size:13px; width:100%; }
+  .filter-search input::placeholder { color:#4B5563; }
+
+  .btn-filter {
+    height:36px; padding:0 16px; background:#161B27;
+    border:1px solid rgba(255,255,255,0.08); border-radius:8px;
+    color:#D1D5DB; font-size:13px; cursor:pointer;
+    transition:border-color 0.15s, color 0.15s;
+  }
+  .btn-filter:hover { border-color:#6366F1; color:#818CF8; }
+  .btn-filter-reset {
+    height:36px; padding:0 14px; background:none;
+    border:none; color:#6B7280; font-size:13px; cursor:pointer; display:flex; align-items:center;
+  }
+  .btn-filter-reset:hover { color:#F87171; }
+
+  .tbl-btn {
+    display:inline-flex; align-items:center; gap:5px;
+    padding:5px 11px; border-radius:7px; font-size:12px;
+    font-weight:500; cursor:pointer; border:none;
+    transition:background 0.15s; white-space:nowrap;
+  }
+  .tbl-btn svg { width:12px; height:12px; }
+  .tbl-btn-edit { background:rgba(99,102,241,0.12); color:#818CF8; text-decoration:none; }
+  .tbl-btn-edit:hover { background:rgba(99,102,241,0.22); }
+  .tbl-btn-retire { background:rgba(239,68,68,0.1); color:#F87171; }
+  .tbl-btn-retire:hover { background:rgba(239,68,68,0.2); }
+
+  /* ── Detail panel ── */
+  .detail-panel {
+    position:fixed; top:56px; right:-420px; width:400px;
+    height:calc(100vh - 56px); background:#161B27;
+    border-left:1px solid rgba(255,255,255,0.07);
+    transition:right 0.25s ease; z-index:50; overflow-y:auto;
+  }
+  .detail-panel.open { right:0; }
+  .detail-panel-header {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 20px; border-bottom:1px solid rgba(255,255,255,0.06);
+    position:sticky; top:0; background:#161B27; z-index:1;
+  }
+  .detail-panel-title { font-size:14px; font-weight:600; color:#F9FAFB; }
+  .detail-panel-body { padding:20px; }
+  .detail-loading { display:flex; align-items:center; padding:24px 0; }
+
+  /* ── Flash variants ── */
+  .warn-banner-success { background:rgba(16,185,129,0.08); border:0.5px solid rgba(16,185,129,0.25); color:#6EE7B7; }
+  .warn-banner-error   { background:rgba(239,68,68,0.08);  border:0.5px solid rgba(239,68,68,0.25);  color:#FCA5A5; }
+</style>
+{% endblock %}

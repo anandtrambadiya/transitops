@@ -1,10 +1,14 @@
 // vehicles.js — MoveSync Vehicle Registry page
-// Talks to the real API: GET/POST /api/vehicles, PUT /api/vehicles/<id>.
-// Client-side checks below are for instant feedback only — the server in
-// routes/vehicles.py re-validates everything and is the actual source of
-// truth, since client-side validation can be bypassed entirely.
+// Mock data. Anand: replace VEHICLES with data injected from Flask
+// (e.g. `const VEHICLES = {{ vehicles | tojson }};`) and point
+// saveVehicle() at a real API route (POST /api/vehicles, PUT /api/vehicles/<id>).
 
-let VEHICLES = [];
+let VEHICLES = [
+  { id: "v1", regNo: "GJ01AB452", name: "VAN-05",   type: "Van",   capacity: "500 kg", odometer: 74000,  cost: 620000,  status: "Available" },
+  { id: "v2", regNo: "GJ01AB998", name: "TRUCK-11",  type: "Truck", capacity: "5 Ton",  odometer: 182000, cost: 2450000, status: "On Trip" },
+  { id: "v3", regNo: "GJ01AB120", name: "MINI-03",   type: "Mini",  capacity: "1 Ton",  odometer: 66000,  cost: 410000,  status: "In Shop" },
+  { id: "v4", regNo: "GJ01AB008", name: "VAN-04",    type: "Van",   capacity: "750 kg", odometer: 241900, cost: 590000,  status: "Retired" },
+];
 
 const STATUS_BADGE = {
   "Available": "badge-green",
@@ -14,20 +18,8 @@ const STATUS_BADGE = {
 };
 
 function formatCost(n) {
+  // Indian numbering (lakh/crore style grouping), matches wireframe e.g. 6,20,000
   return Number(n).toLocaleString("en-IN");
-}
-
-async function fetchVehicles() {
-  try {
-    const res = await fetch("/api/vehicles");
-    if (!res.ok) throw new Error("Failed to load vehicles.");
-    VEHICLES = await res.json();
-  } catch (err) {
-    console.error(err);
-    VEHICLES = [];
-    showAlert("Couldn't load vehicles. Refresh to try again.");
-  }
-  renderVehicleTable();
 }
 
 function renderVehicleTable() {
@@ -60,7 +52,7 @@ function renderVehicleTable() {
       <td>${escapeHtml(v.name)}</td>
       <td>${escapeHtml(v.type)}</td>
       <td>${escapeHtml(v.capacity)}</td>
-      <td class="mono">${Number(v.odometer).toLocaleString("en-IN")}</td>
+      <td class="mono">${v.odometer.toLocaleString("en-IN")}</td>
       <td class="mono">${formatCost(v.cost)}</td>
       <td><span class="badge ${STATUS_BADGE[v.status] || 'badge-gray'}">${v.status}</span></td>
     `;
@@ -109,79 +101,73 @@ function clearVehicleFormErrors() {
   hide("vehicleFormAlert");
 }
 
-// Quick client-side pass — catches obvious empty fields before we even hit
-// the network. Server-side validate_vehicle_payload() in vehicles.py is
-// the real check (uniqueness, type ranges, etc.) and always runs too.
-function clientValidateVehicle() {
-  const errors = {};
-  if (!val("vehicleRegNo").trim()) errors.regNo = "Registration number is required.";
-  if (!val("vehicleName").trim()) errors.name = "Name / model is required.";
-  if (!val("vehicleCapacity").trim()) errors.capacity = "Capacity is required.";
-  const odometer = val("vehicleOdometer");
-  if (!odometer || isNaN(Number(odometer)) || Number(odometer) < 0) errors.odometer = "Enter a valid odometer reading.";
-  const cost = val("vehicleCost");
-  if (!cost || isNaN(Number(cost)) || Number(cost) <= 0) errors.cost = "Enter a valid acquisition cost.";
-  return errors;
-}
-
-function applyFieldErrors(errors) {
-  const map = { regNo: "errRegNo", name: "errName", capacity: "errCapacity", odometer: "errOdometer", cost: "errCost" };
-  Object.entries(errors).forEach(([key, msg]) => {
-    if (map[key]) setText(map[key], msg);
-  });
-}
-
-async function saveVehicle() {
+function saveVehicle() {
   clearVehicleFormErrors();
 
-  const clientErrors = clientValidateVehicle();
-  if (Object.keys(clientErrors).length > 0) {
-    applyFieldErrors(clientErrors);
-    return;
+  const id = val("vehicleId");
+  const regNo = val("vehicleRegNo").trim();
+  const name = val("vehicleName").trim();
+  const type = val("vehicleType");
+  const capacity = val("vehicleCapacity").trim();
+  const odometerRaw = val("vehicleOdometer");
+  const odometer = Number(odometerRaw);
+  const costRaw = val("vehicleCost");
+  const cost = Number(costRaw);
+  const status = val("vehicleStatus");
+
+  let hasError = false;
+
+  if (!regNo) {
+    setText("errRegNo", "Registration number is required.");
+    hasError = true;
+  } else {
+    const dupe = VEHICLES.find(v => v.regNo.toLowerCase() === regNo.toLowerCase() && v.id !== id);
+    if (dupe) {
+      setText("errRegNo", "This registration number is already in use.");
+      hasError = true;
+    }
   }
 
-  const id = val("vehicleId");
-  const payload = {
-    regNo: val("vehicleRegNo").trim(),
-    name: val("vehicleName").trim(),
-    type: val("vehicleType"),
-    capacity: val("vehicleCapacity").trim(),
-    odometer: Number(val("vehicleOdometer")),
-    cost: Number(val("vehicleCost")),
-    status: val("vehicleStatus"),
-  };
+  if (!name) {
+    setText("errName", "Name / model is required.");
+    hasError = true;
+  }
+
+  if (!capacity) {
+    setText("errCapacity", "Capacity is required.");
+    hasError = true;
+  }
+
+  if (!odometerRaw || isNaN(odometer) || odometer < 0) {
+    setText("errOdometer", "Enter a valid odometer reading.");
+    hasError = true;
+  }
+
+  if (!costRaw || isNaN(cost) || cost <= 0) {
+    setText("errCost", "Enter a valid acquisition cost.");
+    hasError = true;
+  }
+
+  if (hasError) return;
 
   const btn = document.getElementById("btnSaveVehicle");
   setLoading(btn, "Saving…");
 
-  try {
-    const res = await fetch(id ? `/api/vehicles/${id}` : "/api/vehicles", {
-      method: id ? "PUT" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-
-    if (!res.ok) {
-      if (data.errors) applyFieldErrors(data.errors);
-      else showAlert(data.message || "Couldn't save vehicle.");
-      resetBtn(btn, "", "Save Vehicle");
-      return;
+  // Simulate save latency. Anand: replace with fetch() to the real API.
+  setTimeout(() => {
+    if (id) {
+      const v = VEHICLES.find(x => x.id === id);
+      Object.assign(v, { regNo, name, type, capacity, odometer, cost, status });
+    } else {
+      VEHICLES.push({
+        id: "v" + (VEHICLES.length + 1) + "_" + Date.now(),
+        regNo, name, type, capacity, odometer, cost, status,
+      });
     }
-
     resetBtn(btn, "", "Save Vehicle");
     closeVehicleModal();
-    await fetchVehicles();
-  } catch (err) {
-    console.error(err);
-    resetBtn(btn, "", "Save Vehicle");
-    showAlert("Network error — please try again.");
-  }
-}
-
-function showAlert(msg) {
-  const el = document.getElementById("vehicleFormAlert");
-  if (el) { setText("vehicleFormAlert", msg); show("vehicleFormAlert"); }
+    renderVehicleTable();
+  }, 400);
 }
 
 function escapeHtml(str) {
@@ -190,4 +176,4 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
-document.addEventListener("DOMContentLoaded", fetchVehicles);
+document.addEventListener("DOMContentLoaded", renderVehicleTable);

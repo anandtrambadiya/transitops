@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}Reports & Analytics{% endblock %}
+{% block page_title %}Reports & Analytics{% endblock %}
+
+{% block content %}
+
+{# Page header #}
+<div class="page-header">
+  <div>
+    <div class="page-title-text">Reports & Analytics</div>
+    <div class="page-sub">Fleet performance, fuel efficiency, and operational cost insights</div>
+  </div>
+  <div style="display:flex;gap:10px;">
+    <a href="{{ url_for('reports.export_vehicles') }}" class="btn-action btn-action-secondary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Export Vehicles CSV
+    </a>
+    <a href="{{ url_for('reports.export_trips') }}" class="btn-action">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Export Trips CSV
+    </a>
+  </div>
+</div>
+
+{# Top KPIs #}
+<div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:24px;">
+  <div class="kpi-card">
+    <div class="kpi-label">Fleet utilization</div>
+    <div class="kpi-value">{{ fleet_util }}%</div>
+    <div class="kpi-bar" style="background:rgba(99,102,241,0.15)"><div class="kpi-bar-fill" style="width:{{ fleet_util }}%;background:#6366F1"></div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Completed trips</div>
+    <div class="kpi-value" style="color:#34D399">{{ total_trips }}</div>
+    <div class="kpi-bar" style="background:rgba(16,185,129,0.1)"><div class="kpi-bar-fill" style="width:{{ [total_trips*5,100]|min }}%;background:#10B981"></div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total revenue</div>
+    <div class="kpi-value" style="font-size:20px;color:#34D399">₹{{ '{:,.0f}'.format(total_revenue) }}</div>
+    <div class="kpi-bar" style="background:rgba(16,185,129,0.1)"><div class="kpi-bar-fill" style="width:70%;background:#10B981"></div></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Operational cost</div>
+    <div class="kpi-value" style="font-size:20px;color:#FCA5A5">₹{{ '{:,.0f}'.format(total_op_cost) }}</div>
+    <div class="kpi-bar" style="background:rgba(239,68,68,0.1)"><div class="kpi-bar-fill" style="width:60%;background:#EF4444"></div></div>
+  </div>
+</div>
+
+{# Monthly trips chart + vehicle table #}
+<div class="dash-bottom" style="margin-bottom:24px;">
+  <div class="dash-section">
+    <div class="section-head"><h2>Monthly completed trips</h2></div>
+    <canvas id="monthlyChart" height="180"></canvas>
+  </div>
+  <div class="dash-section dash-section-sm">
+    <div class="section-head"><h2>Total vehicles</h2><span style="font-size:13px;color:#4B5563;">{{ total_vehicles }}</span></div>
+    <div class="status-bars">
+      {% for stat in vehicle_stats[:5] %}
+      <div class="status-bar-row">
+        <span class="status-bar-label" style="width:90px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ stat.vehicle.name }}</span>
+        <div class="status-bar-track">
+          <div class="status-bar-fill" style="width:{{ [stat.trips_done*10,100]|min }}%;background:#6366F1"></div>
+        </div>
+        <span class="status-bar-val">{{ stat.trips_done }}</span>
+      </div>
+      {% else %}
+      <div class="empty-state" style="padding:16px 0;">No trip data yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{# Vehicle performance table #}
+<div class="dash-section" style="margin-bottom:20px;">
+  <div class="section-head"><h2>Vehicle performance</h2></div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Vehicle</th>
+        <th>Type</th>
+        <th>Trips</th>
+        <th>Distance (km)</th>
+        <th>Fuel (L)</th>
+        <th>Efficiency (km/L)</th>
+        <th>Op. Cost</th>
+        <th>Revenue</th>
+        <th>ROI %</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for stat in vehicle_stats %}
+      <tr>
+        <td>
+          <div style="font-weight:500;color:#F9FAFB;">{{ stat.vehicle.name }}</div>
+          <span class="mono" style="font-size:11px;">{{ stat.vehicle.registration_number }}</span>
+        </td>
+        <td style="color:#9CA3AF;text-transform:capitalize;">{{ stat.vehicle.vehicle_type|replace('_',' ') }}</td>
+        <td style="color:#D1D5DB;">{{ stat.trips_done }}</td>
+        <td style="color:#D1D5DB;">{{ '{:,.1f}'.format(stat.total_distance) }}</td>
+        <td style="color:#D1D5DB;">{{ '{:,.1f}'.format(stat.fuel_liters) }}</td>
+        <td>
+          {% if stat.fuel_efficiency > 0 %}
+            <span style="color:{% if stat.fuel_efficiency >= 10 %}#34D399{% elif stat.fuel_efficiency >= 7 %}#FBBF24{% else %}#F87171{% endif %}">
+              {{ stat.fuel_efficiency }}
+            </span>
+          {% else %}—{% endif %}
+        </td>
+        <td style="color:#FCA5A5;">₹{{ '{:,.0f}'.format(stat.op_cost) }}</td>
+        <td style="color:#34D399;">₹{{ '{:,.0f}'.format(stat.revenue) }}</td>
+        <td>
+          {% if stat.roi > 0 %}<span style="color:#34D399;">+{{ stat.roi }}%</span>
+          {% elif stat.roi < 0 %}<span style="color:#F87171;">{{ stat.roi }}%</span>
+          {% else %}<span style="color:#6B7280;">—</span>{% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9"><div class="empty-state">No vehicle data yet.</div></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{# Driver performance table #}
+<div class="dash-section">
+  <div class="section-head"><h2>Driver performance</h2></div>
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Driver</th>
+        <th>License</th>
+        <th>Status</th>
+        <th>Safety score</th>
+        <th>Badge</th>
+        <th>Trips done</th>
+        <th>Cancelled</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for stat in driver_stats %}
+      <tr>
+        <td style="font-weight:500;color:#F9FAFB;">{{ stat.driver.name }}</td>
+        <td class="mono" style="font-size:12px;">{{ stat.driver.license_number }}</td>
+        <td>
+          {% if stat.driver.status == 'available' %}<span class="badge badge-green">Available</span>
+          {% elif stat.driver.status == 'on_trip' %}<span class="badge badge-blue">On Trip</span>
+          {% elif stat.driver.status == 'suspended' %}<span class="badge badge-red">Suspended</span>
+          {% else %}<span class="badge badge-gray">Off Duty</span>{% endif %}
+        </td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div style="flex:1;height:4px;background:rgba(255,255,255,0.06);border-radius:2px;">
+              <div style="width:{{ stat.safety_score }}%;height:100%;border-radius:2px;background:{% if stat.safety_score>=90 %}#10B981{% elif stat.safety_score>=75 %}#FBBF24{% elif stat.safety_score>=60 %}#F59E0B{% else %}#EF4444{% endif %};"></div>
+            </div>
+            <span style="font-size:12px;color:#D1D5DB;width:32px;">{{ stat.safety_score|int }}</span>
+          </div>
+        </td>
+        <td>
+          {% set badge = stat.driver.safety_badge %}
+          {% if badge == 'excellent' %}<span class="badge badge-green">Excellent</span>
+          {% elif badge == 'good' %}<span class="badge badge-blue">Good</span>
+          {% elif badge == 'needs_attention' %}<span class="badge badge-amber">Needs Attention</span>
+          {% elif badge == 'high_risk' %}<span class="badge badge-red">High Risk</span>
+          {% else %}<span class="badge badge-red">Unsafe</span>{% endif %}
+        </td>
+        <td style="color:#34D399;">{{ stat.trips_done }}</td>
+        <td style="color:{% if stat.cancelled > 0 %}#F87171{% else %}#6B7280{% endif %};">{{ stat.cancelled }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7"><div class="empty-state">No driver data yet.</div></td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+new Chart(document.getElementById('monthlyChart').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: {{ months | tojson }},
+    datasets: [{
+      label: 'Completed Trips',
+      data: {{ month_trips | tojson }},
+      backgroundColor: 'rgba(99,102,241,0.6)',
+      borderColor: '#6366F1',
+      borderWidth: 1,
+      borderRadius: 5,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: 'rgba(128,128,128,0.08)' }, ticks: { color: '#6B7280', font: { size: 11 } } },
+      y: { beginAtZero: true, grid: { color: 'rgba(128,128,128,0.08)' }, ticks: { color: '#6B7280', font: { size: 11 }, stepSize: 1 } }
+    }
+  }
+});
+</script>
+{% endblock %}
