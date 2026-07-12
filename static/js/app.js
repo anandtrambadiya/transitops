@@ -7,18 +7,22 @@
    LOGIN PAGE LOGIC
    ============================================================ */
 const MAX_ATTEMPTS = 5;
-let attempts = 0;
 let isRequestMode = false;
 
-function updateDots() {
+// Dots reflect what the SERVER says (data.attempts_remaining), not a local
+// counter — the server tracks failed_attempts per-user in the database,
+// so this stays correct even across page refreshes, unlike a client-only
+// counter would.
+function updateDotsFromRemaining(remaining) {
+  const used = MAX_ATTEMPTS - remaining;
   for (let i = 1; i <= 5; i++) {
     const dot = document.getElementById('d' + i);
-    if (dot) dot.classList.toggle('used', i <= attempts);
+    if (dot) dot.classList.toggle('used', i <= used);
   }
   const leftEl = document.getElementById('attemptsLeft');
-  if (leftEl) leftEl.textContent = (MAX_ATTEMPTS - attempts) + ' left';
+  if (leftEl) leftEl.textContent = remaining + (remaining === 1 ? ' attempt left' : ' attempts left');
   const bar = document.getElementById('attemptsBar');
-  if (bar) bar.classList.toggle('show', attempts > 0);
+  if (bar) bar.classList.toggle('show', used > 0);
 }
 
 function lockAccount() {
@@ -27,6 +31,15 @@ function lockAccount() {
   removeClass('attemptsBar', 'show');
   addClass('lockedScreen', 'show');
   addClass('formCard', 'locked-border');
+}
+
+function firstErrorMessage(data, fallback) {
+  if (data.message) return data.message;
+  if (data.errors) {
+    const first = Object.values(data.errors)[0];
+    if (first) return first;
+  }
+  return fallback;
 }
 
 function doSignIn() {
@@ -47,36 +60,42 @@ function doSignIn() {
   fetch('/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password: pass, role,
-      remember: document.getElementById('f-remember')?.checked || false })
+    body: JSON.stringify({ email, password: pass, role })
   })
-  .then(r => r.json())
-  .then(data => {
-    resetBtn(btn, arrowIcon(), 'Sign in');
-    if (data.success) { window.location.href = data.redirect; return; }
+    .then(r => r.json())
+    .then(data => {
+      resetBtn(btn, arrowIcon(), 'Sign in');
 
-    attempts++;
-    updateDots();
+      if (data.success) {
+        window.location.href = data.redirect;
+        return;
+      }
 
-    if (attempts >= MAX_ATTEMPTS) {
-      fetch('/lock-account', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
-      });
-      lockAccount();
-      return;
-    }
+      // Account locked — server is the only thing that decides this now.
+      if (data.locked) {
+        lockAccount();
+        return;
+      }
 
-    const left = MAX_ATTEMPTS - attempts;
-    showAlert(`Invalid credentials. <strong>${left} attempt${left === 1 ? '' : 's'} remaining</strong> before your account is locked.`);
-    addClass('formCard', 'shake');
-    setTimeout(() => removeClass('formCard', 'shake'), 400);
-  })
-  .catch(() => {
-    resetBtn(btn, arrowIcon(), 'Sign in');
-    showAlert('Something went wrong. Please try again.');
-  });
+      // Access request still awaiting admin approval.
+      if (data.pending) {
+        showAlert(data.message);
+        return;
+      }
+
+      // Wrong credentials, not yet locked — reflect the server's count.
+      if (typeof data.attempts_remaining === 'number') {
+        updateDotsFromRemaining(data.attempts_remaining);
+      }
+
+      showAlert(firstErrorMessage(data, 'Invalid credentials.'));
+      addClass('formCard', 'shake');
+      setTimeout(() => removeClass('formCard', 'shake'), 400);
+    })
+    .catch(() => {
+      resetBtn(btn, arrowIcon(), 'Sign in');
+      showAlert('Something went wrong. Please try again.');
+    });
 }
 
 function switchToRequest() {
@@ -106,7 +125,6 @@ function goBack() {
   hide('statusCard');
   const nameEl = document.getElementById('f-name');
   if (nameEl) nameEl.value = '';
-  if (attempts > 0) addClass('attemptsBar', 'show');
 }
 
 function doRequest() {
@@ -134,22 +152,22 @@ function doRequest() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, email, password: pass, role })
   })
-  .then(r => r.json())
-  .then(data => {
-    resetBtn(btn, sendIcon(), 'Request access');
-    if (data.success) {
-      hide('mainForm'); hide('formHead');
-      removeClass('backBtn', 'visible');
-      hide('nameHint');
-      show('statusCard');
-    } else {
-      showAlert(data.message || 'Something went wrong. Please try again.');
-    }
-  })
-  .catch(() => {
-    resetBtn(btn, sendIcon(), 'Request access');
-    showAlert('Something went wrong. Please try again.');
-  });
+    .then(r => r.json())
+    .then(data => {
+      resetBtn(btn, sendIcon(), 'Request access');
+      if (data.success) {
+        hide('mainForm'); hide('formHead');
+        removeClass('backBtn', 'visible');
+        hide('nameHint');
+        show('statusCard');
+      } else {
+        showAlert(firstErrorMessage(data, 'Something went wrong. Please try again.'));
+      }
+    })
+    .catch(() => {
+      resetBtn(btn, sendIcon(), 'Request access');
+      showAlert('Something went wrong. Please try again.');
+    });
 }
 
 function handleMain() {

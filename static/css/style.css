@@ -1200,3 +1200,105 @@ input, select, textarea { font-family: inherit; }
   color: #6B7280;
   margin: 0 0 20px;
 }
+/* ===== Additions for driver_dashboard.html — paste into static/css/style.css ===== */
+
+.driver-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.driver-welcome-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: #F9FAFB;
+  margin: 0 0 4px 0;
+}
+.driver-welcome-sub {
+  font-size: 13px;
+  color: #6B7280;
+  margin: 0;
+}
+.driver-status-badge {
+  font-size: 13px;
+  padding: 6px 14px;
+}
+
+.driver-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+.driver-card {
+  background: #161B27;
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 12px;
+  padding: 18px 20px;
+}
+.driver-card-wide {
+  grid-column: 1 / -1;
+}
+
+.driver-info-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+}
+.info-label {
+  color: #6B7280;
+}
+
+.driver-upcoming-list,
+.driver-notification-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.driver-upcoming-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+  color: #D1D5DB;
+}
+.driver-upcoming-when {
+  font-size: 11px;
+  color: #818CF8;
+  background: rgba(99,102,241,0.12);
+  padding: 3px 10px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+.driver-empty-item {
+  font-size: 13px;
+  color: #6B7280;
+}
+.driver-notification-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: #D1D5DB;
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+.driver-notification-item:last-child { border-bottom: none; }
+.driver-notification-icon { font-size: 14px; }
+
+.receipt-submit-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.text-success { color: #10B981; }

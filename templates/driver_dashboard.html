@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard{% endblock %}
+{% block page_title %}My Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- Welcome banner -->
+<div class="driver-welcome">
+  <div>
+    <h1 class="driver-welcome-title">Welcome, {{ session.get('driver_name', 'Alex') }} 👋</h1>
+    <p class="driver-welcome-sub">Here's what's on your plate today.</p>
+  </div>
+  <span class="badge badge-blue driver-status-badge" id="driverStatusBadge">On Trip</span>
+</div>
+
+<div class="driver-grid">
+
+  <!-- Current Trip -->
+  <div class="card driver-card">
+    <div class="section-head">
+      <h2>Current Trip</h2>
+    </div>
+    <div class="driver-info-rows" id="currentTripInfo">
+      <!-- injected by JS -->
+    </div>
+  </div>
+
+  <!-- My Vehicle -->
+  <div class="card driver-card">
+    <div class="section-head">
+      <h2>My Vehicle</h2>
+    </div>
+    <div class="driver-info-rows" id="myVehicleInfo">
+      <!-- injected by JS -->
+    </div>
+  </div>
+
+  <!-- Upcoming Trips -->
+  <div class="card driver-card">
+    <div class="section-head">
+      <h2>Upcoming Trips</h2>
+    </div>
+    <ul class="driver-upcoming-list" id="upcomingTripsList">
+      <!-- injected by JS -->
+    </ul>
+  </div>
+
+  <!-- My Profile -->
+  <div class="card driver-card">
+    <div class="section-head">
+      <h2>My Profile</h2>
+    </div>
+    <div class="driver-info-rows" id="myProfileInfo">
+      <!-- injected by JS -->
+    </div>
+  </div>
+
+  <!-- Notifications -->
+  <div class="card driver-card driver-card-wide">
+    <div class="section-head">
+      <h2>Notifications</h2>
+    </div>
+    <ul class="driver-notification-list" id="notificationList">
+      <!-- injected by JS -->
+    </ul>
+  </div>
+
+  <!-- Upload Fuel Receipt -->
+  <div class="card driver-card driver-card-wide">
+    <div class="section-head">
+      <h2>Upload Fuel Receipt</h2>
+    </div>
+
+    <div id="receiptFormAlert" class="alert alert-error" style="display:none;"></div>
+
+    <form id="receiptForm" class="receipt-form" onsubmit="return submitReceipt(event)">
+      <div class="form-grid">
+        <div class="field">
+          <label>Fuel Receipt Image</label>
+          <input type="file" id="receiptImage" accept="image/*">
+          <span class="field-error" id="errReceiptImage"></span>
+        </div>
+        <div class="field">
+          <label>Trip Reference</label>
+          <div class="select-wrap">
+            <select id="receiptTrip">
+              <option value="TRP-102">TRP-102 — Rajkot → Ahmedabad</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Vehicle Reference</label>
+          <div class="select-wrap">
+            <select id="receiptVehicle">
+              <option value="VAN-05">VAN-05 — Tata Ace (GJ03AB1234)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="receipt-submit-row">
+        <span class="badge badge-amber" id="receiptStatusBadge" style="display:none;">Pending Verification</span>
+        <button type="submit" class="btn btn-primary" id="btnUploadReceipt">Upload Receipt</button>
+      </div>
+      <p class="rule-note">Only the Financial Analyst can approve an uploaded receipt.</p>
+    </form>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/driver_dashboard.js') }}"></script>
+{% endblock %}
