@@ -1,0 +1,189 @@
+{# ─── Driver Add / Edit Modal Form ─── #}
+{# Variables expected: edit_driver (Driver|None), errors (dict), form_data (dict) #}
+
+{% set is_edit = edit_driver is not none %}
+{% set action  = url_for('drivers.edit_driver', driver_id=edit_driver.id) if is_edit else url_for('drivers.create_driver') %}
+
+<form method="post" action="{{ action }}" id="driverForm" novalidate>
+
+  <div class="modal-header">
+    <h2>{{ 'Edit Driver Profile' if is_edit else 'Register New Driver' }}</h2>
+    <button type="button" class="modal-close" onclick="closeModal()">✕</button>
+  </div>
+
+  <div class="modal-body">
+
+    {# ─── Row 1: Name + License Number ─── #}
+    <div class="form-grid">
+      <div class="field">
+        <label for="f-name">Driver Name <span style="color:#EF4444;">*</span></label>
+        <input
+          type="text"
+          id="f-name"
+          name="name"
+          placeholder="e.g. Alex Kumar"
+          value="{{ form_data.get('name', edit_driver.name if is_edit else '') }}"
+          autocomplete="off"
+          maxlength="120"
+          class="{{ 'input-error' if errors.get('name') }}"
+        >
+        <div class="field-error">{{ errors.get('name', '') }}</div>
+      </div>
+
+      <div class="field">
+        <label for="f-lic">License Number <span style="color:#EF4444;">*</span></label>
+        <input
+          type="text"
+          id="f-lic"
+          name="license_number"
+          placeholder="e.g. GJ0120230001"
+          value="{{ form_data.get('license_number', edit_driver.license_number if is_edit else '') }}"
+          autocomplete="off"
+          maxlength="60"
+          class="{{ 'input-error' if errors.get('license_number') }}"
+        >
+        <div class="field-error">{{ errors.get('license_number', '') }}</div>
+      </div>
+    </div>
+
+    {# ─── Row 2: Login Details (Only for Registration) ─── #}
+    {% if not is_edit %}
+    <div class="form-grid">
+      <div class="field">
+        <label for="f-email">Login Email Address <span style="color:#EF4444;">*</span></label>
+        <input
+          type="email"
+          id="f-email"
+          name="email"
+          placeholder="driver@transitops.com"
+          value="{{ form_data.get('email', '') }}"
+          autocomplete="off"
+          class="{{ 'input-error' if errors.get('email') }}"
+        >
+        <div class="field-error">{{ errors.get('email', '') }}</div>
+      </div>
+
+      <div class="field">
+        <label for="f-pass">Temporary Password <span style="color:#EF4444;">*</span></label>
+        <input
+          type="password"
+          id="f-pass"
+          name="temp_password"
+          placeholder="Min. 8 characters"
+          value="{{ form_data.get('temp_password', '') }}"
+          autocomplete="new-password"
+          class="{{ 'input-error' if errors.get('temp_password') }}"
+        >
+        <div class="field-error">{{ errors.get('temp_password', '') }}</div>
+      </div>
+    </div>
+    {% endif %}
+
+    {# ─── Row 3: Category + Expiry Date ─── #}
+    <div class="form-grid">
+      <div class="field">
+        <label for="f-cat">License Category</label>
+        <input
+          type="text"
+          id="f-cat"
+          name="license_category"
+          placeholder="e.g. LMV, HMV"
+          value="{{ form_data.get('license_category', edit_driver.license_category if is_edit else '') }}"
+          maxlength="10"
+        >
+        <div class="field-error"></div>
+      </div>
+
+      <div class="field">
+        <label for="f-exp">License Expiry Date <span style="color:#EF4444;">*</span></label>
+        <input
+          type="date"
+          id="f-exp"
+          name="license_expiry"
+          value="{{ form_data.get('license_expiry', edit_driver.license_expiry.isoformat() if (is_edit and edit_driver.license_expiry) else '') }}"
+          class="{{ 'input-error' if errors.get('license_expiry') }}"
+        >
+        <div class="field-error">{{ errors.get('license_expiry', '') }}</div>
+      </div>
+    </div>
+
+    {# ─── Row 4: Contact Number ─── #}
+    <div class="form-grid">
+      <div class="field" style="grid-column: span 2;">
+        <label for="f-phone">Contact Number</label>
+        <input
+          type="text"
+          id="f-phone"
+          name="contact_number"
+          placeholder="e.g. 9876543210"
+          value="{{ form_data.get('contact_number', edit_driver.contact_number if is_edit else '') }}"
+          maxlength="20"
+        >
+        <div class="field-error"></div>
+      </div>
+    </div>
+
+    {# ─── Edit-mode Metadata display ─── #}
+    {% if is_edit %}
+    <div style="
+      margin-top: 4px;
+      padding: 12px 14px;
+      background: rgba(255,255,255,0.03);
+      border: 0.5px solid rgba(255,255,255,0.07);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12px;
+      color: #6B7280;
+    ">
+      <div>Current Status: 
+        {% if edit_driver.status == 'available' %}
+          <span class="badge badge-green">Available</span>
+        {% elif edit_driver.status == 'on_trip' %}
+          <span class="badge badge-indigo">On Trip</span>
+        {% elif edit_driver.status == 'off_duty' %}
+          <span class="badge badge-gray">Off Duty</span>
+        {% else %}
+          <span class="badge badge-red">Suspended</span>
+        {% endif %}
+      </div>
+      <div>Safety Score: <strong>{{ edit_driver.safety_score|int }}/100</strong> (managed automatically by system rules)</div>
+    </div>
+    {% endif %}
+
+  </div>
+
+  <div class="modal-footer">
+    <button type="button" class="btn-cancel" onclick="closeModal()">Cancel</button>
+    <button type="submit" class="btn-submit" id="submitBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v14z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      {{ 'Save Changes' if is_edit else 'Register Driver' }}
+    </button>
+  </div>
+
+</form>
+
+<style>
+  .btn-cancel {
+    padding: 9px 18px; background: transparent;
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+    color: #9CA3AF; font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .btn-cancel:hover { border-color: rgba(255,255,255,0.2); color: #D1D5DB; }
+
+  .btn-submit {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 9px 20px; background: #6366F1; color: #fff;
+    border: none; border-radius: 8px; font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: background 0.15s, transform 0.1s;
+  }
+  .btn-submit:hover { background: #4F46E5; }
+  .btn-submit:active { transform: scale(0.98); }
+
+  .input-error {
+    border-color: rgba(239,68,68,0.5) !important;
+    box-shadow: 0 0 0 2px rgba(239,68,68,0.1) !important;
+  }
+</style>

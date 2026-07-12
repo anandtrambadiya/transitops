@@ -1,0 +1,178 @@
+{# ─── Driver Detail Side Panel ─── #}
+{# Variables: driver (Driver), recent_trips (list[Trip]) #}
+
+{# Status badge helper #}
+{% macro status_badge(status, valid) %}
+  {% if status == 'available' %}
+    {% if valid %}
+      <span class="badge badge-green"><span class="pulse-dot green" style="margin-right:5px;"></span>Available</span>
+    {% else %}
+      <span class="badge badge-red">Invalid License</span>
+    {% endif %}
+  {% elif status == 'on_trip' %}
+    <span class="badge badge-indigo"><span class="pulse-dot" style="background:#818CF8;margin-right:5px;animation:pulse 1.8s infinite;"></span>On Trip</span>
+  {% elif status == 'off_duty' %}
+    <span class="badge badge-gray">Off Duty</span>
+  {% else %}
+    <span class="badge badge-red">Suspended</span>
+  {% endif %}
+{% endmacro %}
+
+{# ── Header ── #}
+<div class="dv-header">
+  <div>
+    <div class="dv-name">{{ driver.name }}</div>
+    <div class="dv-reg mono">ID: {{ driver.id }}</div>
+  </div>
+  {{ status_badge(driver.status, driver.is_license_valid) }}
+</div>
+
+{# ── Key facts grid ── #}
+<div class="dv-grid">
+  <div class="dv-item">
+    <div class="dv-item-label">License Number</div>
+    <div class="dv-item-value mono">{{ driver.license_number }}</div>
+  </div>
+  <div class="dv-item">
+    <div class="dv-item-label">Category</div>
+    <div class="dv-item-value" style="text-transform:capitalize;">{{ driver.license_category or '—' }}</div>
+  </div>
+  <div class="dv-item">
+    <div class="dv-item-label">License Expiry</div>
+    <div class="dv-item-value">{{ driver.license_expiry.strftime('%d %b %Y') }}</div>
+  </div>
+  <div class="dv-item">
+    <div class="dv-item-label">Days to Expiry</div>
+    <div class="dv-item-value">
+      {% set warning = driver.license_expiry_warning %}
+      {% if warning == 'expired' %}
+        <span style="color:#EF4444; font-weight:600;">Expired</span>
+      {% else %}
+        <span>{{ driver.days_until_license_expiry }} days</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="dv-item">
+    <div class="dv-item-label">Contact Number</div>
+    <div class="dv-item-value">{{ driver.contact_number or '—' }}</div>
+  </div>
+  <div class="dv-item">
+    <div class="dv-item-label">Registered On</div>
+    <div class="dv-item-value">{{ driver.created_at.strftime('%d %b %Y') }}</div>
+  </div>
+</div>
+
+{# ── Safety Metrics ── #}
+<div class="dv-section-title">Safety Metrics</div>
+<div class="dv-cost-row">
+  <div class="dv-cost-item" style="border-left: 4px solid #10B981;">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#10B981;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    <div>
+      <div class="dv-cost-label">Safety Score</div>
+      <div class="dv-cost-value">
+        {% if driver.safety_score >= 85 %}
+          <span style="color:#34D399;">{{ driver.safety_score|int }}/100</span>
+        {% elif driver.safety_score >= 70 %}
+          <span style="color:#FBBF24;">{{ driver.safety_score|int }}/100</span>
+        {% else %}
+          <span style="color:#F87171;">{{ driver.safety_score|int }}/100</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{# ── Recent Trip History ── #}
+<div class="dv-section-title">Recent Trips</div>
+{% if recent_trips %}
+  <div class="dv-maint-list">
+    {% for trip in recent_trips %}
+    <div class="dv-maint-item">
+      <div class="dv-maint-top">
+        <span class="dv-maint-type mono" style="font-size:11px;">#TRP-{{ trip.id }}</span>
+        {% if trip.status == 'draft' %}
+          <span class="badge badge-gray" style="font-size:10px;">Draft</span>
+        {% elif trip.status == 'dispatched' %}
+          <span class="badge badge-indigo" style="font-size:10px;">Dispatched</span>
+        {% elif trip.status == 'completed' %}
+          <span class="badge badge-green" style="font-size:10px;">Completed</span>
+        {% else %}
+          <span class="badge badge-red" style="font-size:10px;">Cancelled</span>
+        {% endif %}
+      </div>
+      <div class="dv-maint-desc" style="font-size:12px; font-weight:500; color:#E5E7EB; margin-top:2px;">
+        {{ trip.source }} → {{ trip.destination }}
+      </div>
+      <div class="dv-maint-meta" style="font-size:11px; color:#4B5563; margin-top:2px;">
+        Vehicle: {{ trip.vehicle.name if trip.vehicle else '—' }} ({{ trip.vehicle.registration_number if trip.vehicle else '—' }})
+        {% if trip.completed_at %}
+          <br>Completed on: {{ trip.completed_at.strftime('%d %b %Y') }}
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div style="font-size:13px; color:#4B5563; padding:12px 0; text-align:center;">
+    No trip history.
+  </div>
+{% endif %}
+
+{# ── Quick actions ── #}
+<div class="dv-actions">
+  {% if session.get('role') in ['safety_officer', 'fleet_manager'] %}
+    <a href="{{ url_for('drivers.edit_driver', driver_id=driver.id) }}" class="dv-action-btn dv-action-edit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      Edit Profile
+    </a>
+    {% if driver.status != 'suspended' %}
+      <form method="post" action="{{ url_for('drivers.suspend_driver', driver_id=driver.id) }}">
+        <button type="submit" class="dv-action-btn dv-action-retire" {% if driver.status == 'on_trip' %}disabled style="opacity:0.5; cursor:not-allowed;"{% endif %}>
+          Suspend
+        </button>
+      </form>
+    {% else %}
+      <form method="post" action="{{ url_for('drivers.unsuspend_driver', driver_id=driver.id) }}">
+        <button type="submit" class="dv-action-btn" style="background:rgba(16,185,129,0.12); color:#34D399;">
+          Unsuspend
+        </button>
+      </form>
+    {% endif %}
+  {% endif %}
+</div>
+
+<style>
+  .dv-header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:20px; gap:12px; }
+  .dv-name { font-size:18px; font-weight:600; color:#F9FAFB; letter-spacing:-0.3px; margin-bottom:3px; }
+  .dv-reg { font-size:12px; color:#6B7280; }
+
+  .dv-grid { display:grid; grid-template-columns:1fr 1fr; gap:0; margin-bottom:20px; border:0.5px solid rgba(255,255,255,0.06); border-radius:10px; overflow:hidden; }
+  .dv-item { padding:12px 14px; border-bottom:0.5px solid rgba(255,255,255,0.05); }
+  .dv-item:nth-child(odd) { border-right:0.5px solid rgba(255,255,255,0.05); }
+  .dv-item:nth-last-child(-n+2) { border-bottom:none; }
+  .dv-item-label { font-size:10px; font-weight:500; color:#4B5563; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:4px; }
+  .dv-item-value { font-size:13px; color:#D1D5DB; font-weight:500; }
+
+  .dv-section-title { font-size:11px; font-weight:600; color:#4B5563; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px; padding-bottom:6px; border-bottom:0.5px solid rgba(255,255,255,0.05); }
+
+  .dv-cost-row { display:flex; flex-direction:column; gap:8px; margin-bottom:20px; }
+  .dv-cost-item { display:flex; align-items:center; gap:12px; padding:10px 12px; background:rgba(255,255,255,0.02); border:0.5px solid rgba(255,255,255,0.05); border-radius:8px; }
+  .dv-cost-item svg { width:16px; height:16px; flex-shrink:0; }
+  .dv-cost-label { font-size:11px; color:#6B7280; margin-bottom:2px; }
+  .dv-cost-value { font-size:15px; font-weight:600; color:#F9FAFB; }
+
+  .dv-maint-list { display:flex; flex-direction:column; gap:8px; margin-bottom:20px; }
+  .dv-maint-item { padding:10px 12px; background:rgba(255,255,255,0.02); border:0.5px solid rgba(255,255,255,0.05); border-radius:8px; }
+  .dv-maint-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:4px; }
+  .dv-maint-type { font-size:12px; font-weight:500; color:#D1D5DB; text-transform:capitalize; }
+  .dv-maint-desc { font-size:12px; color:#6B7280; margin-bottom:5px; line-height:1.5; }
+  .dv-maint-meta { font-size:11px; color:#4B5563; }
+
+  .dv-actions { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .dv-action-btn { display:inline-flex; align-items:center; gap:6px; padding:8px 14px; border-radius:8px; font-size:12px; font-weight:500; cursor:pointer; border:none; transition:background 0.15s; text-decoration:none; }
+  .dv-action-btn svg { width:13px; height:13px; }
+  .dv-action-edit { background:rgba(99,102,241,0.12); color:#818CF8; }
+  .dv-action-edit:hover { background:rgba(99,102,241,0.22); }
+  .dv-action-retire { background:rgba(239,68,68,0.1); color:#F87171; }
+  .dv-action-retire:hover { background:rgba(239,68,68,0.2); }
+</style>

@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+{% block title %}Fleet Maintenance{% endblock %}
+{% block page_title %}Fleet Maintenance{% endblock %}
+
+{% block content %}
+
+{# ── Flash messages ── #}
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div style="margin-bottom:16px; display:flex; flex-direction:column; gap:8px;">
+      {% for category, message in messages %}
+        <div class="warn-banner {% if category == 'success' %}warn-banner-success{% elif category == 'error' %}warn-banner-error{% endif %}">
+          {% if category == 'success' %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#34D399"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          {% elif category == 'error' %}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:#F87171"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          {% endif %}
+          <span>{{ message }}</span>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<div style="display:grid; grid-template-columns: 2fr 1fr; gap:20px;">
+  
+  {# ── Left Side: Maintenance Logs ── #}
+  <div>
+    <div class="card" style="padding:20px;">
+      <div style="font-size:11px; font-weight:600; color:#4B5563; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; border-bottom:0.5px solid rgba(255,255,255,0.05); padding-bottom:6px;">Workshop Logs</div>
+      
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Vehicle</th>
+            <th>Maint. Type</th>
+            <th>Description</th>
+            <th>Cost</th>
+            <th>Duration</th>
+            <th>Status</th>
+            <th style="text-align:right;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in logs %}
+            <tr>
+              <td>
+                <div style="font-weight:500; color:#F9FAFB;">{{ log.vehicle.name }}</div>
+                <div class="mono" style="font-size:11px; color:#4B5563; margin-top:2px;">{{ log.vehicle.registration_number }}</div>
+              </td>
+              <td style="text-transform:capitalize; color:#D1D5DB;">{{ log.maintenance_type|replace('_',' ') }}</td>
+              <td style="color:#9CA3AF; font-size:12px; max-width:180px; word-break:break-all;">{{ log.description or '—' }}</td>
+              <td style="color:#D1D5DB;">{{ '₹{:,.0f}'.format(log.cost) if log.status == 'closed' else '—' }}</td>
+              <td style="font-size:11px; color:#6B7280;">
+                Opened: {{ log.opened_at.strftime('%d %b') }}
+                {% if log.closed_at %}
+                  <br>Closed: {{ log.closed_at.strftime('%d %b') }}
+                {% endif %}
+              </td>
+              <td>
+                {% if log.status == 'open' %}
+                  <span class="badge badge-amber">In Shop</span>
+                {% else %}
+                  <span class="badge badge-green">Closed</span>
+                {% endif %}
+              </td>
+              <td style="text-align:right;">
+                {% if log.status == 'open' and session.get('role') == 'fleet_manager' %}
+                  <button type="button" class="tbl-btn tbl-btn-edit" onclick="openCloseModal({{ log.id }}, '{{ log.vehicle.name }}')">
+                    Close Shop
+                  </button>
+                {% else %}
+                  <span style="color:#4B5563; font-size:11px;">Completed</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="7">
+                <div class="empty-state">No maintenance records logged.</div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {# ── Right Side: Send Vehicle to Shop ── #}
+  <div>
+    <div class="card" style="padding:20px;">
+      <div style="font-size:11px; font-weight:600; color:#4B5563; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; border-bottom:0.5px solid rgba(255,255,255,0.05); padding-bottom:6px;">Initiate Maintenance</div>
+      
+      {% if session.get('role') == 'fleet_manager' %}
+        <form method="post" action="{{ url_for('maintenance.create_maintenance') }}">
+          <div class="field">
+            <label for="f-veh">Select Vehicle</label>
+            <div class="select-wrap">
+              <select id="f-veh" name="vehicle_id" required>
+                <option value="">Choose available vehicle…</option>
+                {% for v in available_vehicles %}
+                  <option value="{{ v.id }}">{{ v.name }} ({{ v.registration_number }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:12px;">
+            <label for="f-type">Maintenance Type</label>
+            <div class="select-wrap">
+              <select id="f-type" name="maintenance_type" required>
+                <option value="">Select type…</option>
+                {% for mt in maintenance_types %}
+                  <option value="{{ mt }}">{{ mt|replace('_',' ')|title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:12px;">
+            <label for="f-desc">Description / Notes</label>
+            <textarea id="f-desc" name="description" placeholder="e.g. 50k oil check, replacing brake pads…" style="background:#0D1117; border:1px solid rgba(255,255,255,0.08); border-radius:8px; color:#F9FAFB; font-size:13px; padding:8px 12px; width:100%; box-sizing:border-box; outline:none; height:80px; resize:none;"></textarea>
+          </div>
+
+          <button type="submit" class="btn-action" style="width:100%; justify-content:center; margin-top:16px;">
+            Send to Workshop
+          </button>
+        </form>
+      {% else %}
+        <p style="font-size:12px; color:#9CA3AF; line-height:1.5;">Maintenance request creation is restricted to Fleet Managers only.</p>
+        <p style="font-size:12px; color:#4B5563;">Please contact operations if a vehicle requires servicing.</p>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+
+{# ── Close Maintenance Modal ── #}
+<div class="modal-overlay" id="closeMaintModal" onclick="if(event.target===this) closeCloseModal()">
+  <div class="modal-card" style="max-width: 400px;">
+    <form method="post" id="closeMaintForm" novalidate>
+      <div class="modal-header">
+        <h2>Close Workshop Record</h2>
+        <button type="button" class="modal-close" onclick="closeCloseModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:12px; color:#9CA3AF; margin-bottom:16px;">
+          Recording completion for vehicle: <strong id="maint-veh-name"></strong>
+        </div>
+        <div class="field">
+          <label for="f-cost">Maintenance Cost (₹) <span style="color:#EF4444;">*</span></label>
+          <input type="number" id="f-cost" name="cost" placeholder="e.g. 3500" min="0" step="1" required>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-cancel" onclick="closeCloseModal()">Cancel</button>
+        <button type="submit" class="btn-submit" style="background:#10B981;">Save & Unlock Vehicle</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openCloseModal(logId, vehicleName) {
+    document.getElementById('maint-veh-name').textContent = vehicleName;
+    document.getElementById('closeMaintForm').action = `/maintenance/${logId}/close`;
+    document.getElementById('closeMaintModal').classList.add('open');
+  }
+  function closeCloseModal() {
+    document.getElementById('closeMaintModal').classList.remove('open');
+  }
+</script>
+
+<style>
+  .btn-action {
+    display:inline-flex; align-items:center; gap:7px;
+    padding:9px 18px; background:#6366F1; color:#fff;
+    border:none; border-radius:9px; font-size:13px; font-weight:500;
+    cursor:pointer; transition:background 0.15s, transform 0.1s;
+    white-space:nowrap; flex-shrink:0;
+  }
+  .btn-action:hover { background:#4F46E5; }
+  
+  .tbl-btn {
+    display:inline-flex; align-items:center; gap:5px;
+    padding:5px 11px; border-radius:7px; font-size:12px;
+    font-weight:500; cursor:pointer; border:none;
+    transition:background 0.15s; white-space:nowrap; text-decoration:none;
+  }
+  .tbl-btn-edit { background:rgba(99,102,241,0.12); color:#818CF8; }
+  .tbl-btn-edit:hover { background:rgba(99,102,241,0.22); }
+  
+  .btn-cancel {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 9px 18px; background: transparent;
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+    color: #9CA3AF; font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .btn-cancel:hover { border-color: rgba(255,255,255,0.2); color: #D1D5DB; }
+
+  .btn-submit {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 9px 20px; background: #6366F1; color: #fff;
+    border: none; border-radius: 8px; font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: background 0.15s, transform 0.1s;
+  }
+  .btn-submit:hover { background: #4F46E5; }
+  
+  .warn-banner-success { background:rgba(16,185,129,0.08); border:0.5px solid rgba(16,185,129,0.25); color:#6EE7B7; }
+  .warn-banner-error   { background:rgba(239,68,68,0.08);  border:0.5px solid rgba(239,68,68,0.25);  color:#FCA5A5; }
+</style>
+{% endblock %}

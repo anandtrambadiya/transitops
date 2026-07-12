@@ -1,0 +1,235 @@
+{% extends 'base.html' %}
+{% block title %}Create Trip{% endblock %}
+{% block page_title %}Create Trip{% endblock %}
+
+{% block content %}
+
+{# ── Page header ── #}
+<div class="page-header">
+  <div>
+    <div class="page-title">New Transport Route</div>
+    <div class="page-sub">Establish a draft trip by booking available drivers and vehicles</div>
+  </div>
+  <a href="{{ url_for('trips.list_trips') }}" class="btn-cancel" style="text-decoration:none;">Back to Logs</a>
+</div>
+
+<div style="max-width: 680px; margin: 0 auto;">
+  
+  {# ── Form Card ── #}
+  <div class="card" style="padding: 24px;">
+    
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-error" style="display:flex; margin-bottom:16px;">
+            <span>{{ message }}</span>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('trips.create_trip') }}" id="createTripForm" novalidate>
+      
+      {# ── Route Section ── #}
+      <div style="font-size:11px; font-weight:600; color:#4B5563; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:12px; border-bottom:0.5px solid rgba(255,255,255,0.05); padding-bottom:6px;">Route Locations</div>
+      
+      <div class="form-grid">
+        <div class="field">
+          <label for="f-src">Source Location <span style="color:#EF4444;">*</span></label>
+          <input
+            type="text"
+            id="f-src"
+            name="source"
+            placeholder="e.g. Rajkot"
+            value="{{ form_data.get('source', '') }}"
+            autocomplete="off"
+            class="{{ 'input-error' if errors.get('source') }}"
+            oninput="autoCoords()"
+          >
+          <div class="field-error">{{ errors.get('source', '') }}</div>
+        </div>
+
+        <div class="field">
+          <label for="f-dest">Destination Location <span style="color:#EF4444;">*</span></label>
+          <input
+            type="text"
+            id="f-dest"
+            name="destination"
+            placeholder="e.g. Ahmedabad"
+            value="{{ form_data.get('destination', '') }}"
+            autocomplete="off"
+            class="{{ 'input-error' if errors.get('destination') }}"
+            oninput="autoCoords()"
+          >
+          <div class="field-error">{{ errors.get('destination', '') }}</div>
+        </div>
+      </div>
+
+      {# ── Coordinates (Hidden, filled by JS) ── #}
+      <input type="hidden" id="f-src-lat" name="source_lat" value="{{ form_data.get('source_lat', '') }}">
+      <input type="hidden" id="f-src-lng" name="source_lng" value="{{ form_data.get('source_lng', '') }}">
+      <input type="hidden" id="f-dest-lat" name="dest_lat" value="{{ form_data.get('dest_lat', '') }}">
+      <input type="hidden" id="f-dest-lng" name="dest_lng" value="{{ form_data.get('dest_lng', '') }}">
+
+      {# ── Assignment Section ── #}
+      <div style="font-size:11px; font-weight:600; color:#4B5563; text-transform:uppercase; letter-spacing:0.5px; margin:20px 0 12px; border-bottom:0.5px solid rgba(255,255,255,0.05); padding-bottom:6px;">Asset Allocations</div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="f-veh">Vehicle <span style="color:#EF4444;">*</span></label>
+          <div class="select-wrap">
+            <select id="f-veh" name="vehicle_id" class="{{ 'input-error' if errors.get('vehicle_id') }}">
+              <option value="">Select vehicle…</option>
+              {% for v in available_vehicles %}
+                <option value="{{ v.id }}" data-load="{{ v.max_load_kg }}" {% if form_data.get('vehicle_id')|string == v.id|string %}selected{% endif %}>
+                  {{ v.name }} (Max: {{ v.max_load_kg|int }} kg)
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field-error">{{ errors.get('vehicle_id', '') }}</div>
+        </div>
+
+        <div class="field">
+          <label for="f-drv">Driver <span style="color:#EF4444;">*</span></label>
+          <div class="select-wrap">
+            <select id="f-drv" name="driver_id" class="{{ 'input-error' if errors.get('driver_id') }}">
+              <option value="">Select driver…</option>
+              {% for d in available_drivers %}
+                <option value="{{ d.id }}" {% if form_data.get('driver_id')|string == d.id|string %}selected{% endif %}>
+                  {{ d.name }} (Score: {{ d.safety_score|int }})
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field-error">{{ errors.get('driver_id', '') }}</div>
+        </div>
+      </div>
+
+      {# ── Parameters Section ── #}
+      <div style="font-size:11px; font-weight:600; color:#4B5563; text-transform:uppercase; letter-spacing:0.5px; margin:20px 0 12px; border-bottom:0.5px solid rgba(255,255,255,0.05); padding-bottom:6px;">Cargo & Distance</div>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="f-cargo">Cargo Weight (kg) <span style="color:#EF4444;">*</span></label>
+          <input
+            type="number"
+            id="f-cargo"
+            name="cargo_weight_kg"
+            placeholder="e.g. 450"
+            value="{{ form_data.get('cargo_weight_kg', '') }}"
+            min="1"
+            step="0.1"
+            class="{{ 'input-error' if errors.get('cargo_weight_kg') }}"
+          >
+          <div class="field-error">{{ errors.get('cargo_weight_kg', '') }}</div>
+        </div>
+
+        <div class="field">
+          <label for="f-dist">Planned Distance (km) <span style="color:#EF4444;">*</span></label>
+          <input
+            type="number"
+            id="f-dist"
+            name="planned_distance_km"
+            placeholder="e.g. 220"
+            value="{{ form_data.get('planned_distance_km', '') }}"
+            min="1"
+            step="0.1"
+            class="{{ 'input-error' if errors.get('planned_distance_km') }}"
+          >
+          <div class="field-error">{{ errors.get('planned_distance_km', '') }}</div>
+        </div>
+      </div>
+
+      {# ── Form Footer ── #}
+      <div class="form-footer" style="margin-top:32px; display:flex; justify-content:flex-end; gap:12px;">
+        <a href="{{ url_for('trips.list_trips') }}" class="btn-cancel">Cancel</a>
+        <button type="submit" class="btn-submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;margin-right:5px;"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v14z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          Save Draft
+        </button>
+      </div>
+
+    </form>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // Simple coordinates lookup for live map demo
+  const CITY_COORDS = {
+    'mumbai': [19.0760, 72.8777],
+    'pune': [18.5204, 73.8567],
+    'rajkot': [22.3039, 70.8022],
+    'ahmedabad': [23.0225, 72.5714],
+    'surat': [21.1702, 72.8311],
+    'delhi': [28.6139, 77.2090],
+    'bangalore': [12.9716, 77.5946],
+    'ahmedabad depot': [23.0225, 72.5714],
+    'mumbai warehouse': [19.0760, 72.8777],
+    'pune distribution centre': [18.5204, 73.8567],
+    'delhi NCR hub': [28.6139, 77.2090],
+    'agra warehouse': [27.1767, 78.0081]
+  };
+
+  function autoCoords() {
+    const srcVal = document.getElementById('f-src').value.trim().toLowerCase();
+    const destVal = document.getElementById('f-dest').value.trim().toLowerCase();
+
+    let srcFound = false;
+    let destFound = false;
+
+    for (let key in CITY_COORDS) {
+      if (srcVal.includes(key)) {
+        document.getElementById('f-src-lat').value = CITY_COORDS[key][0];
+        document.getElementById('f-src-lng').value = CITY_COORDS[key][1];
+        srcFound = true;
+      }
+      if (destVal.includes(key)) {
+        document.getElementById('f-dest-lat').value = CITY_COORDS[key][0];
+        document.getElementById('f-dest-lng').value = CITY_COORDS[key][1];
+        destFound = true;
+      }
+    }
+
+    if (!srcFound) {
+      document.getElementById('f-src-lat').value = '';
+      document.getElementById('f-src-lng').value = '';
+    }
+    if (!destFound) {
+      document.getElementById('f-dest-lat').value = '';
+      document.getElementById('f-dest-lng').value = '';
+    }
+  }
+
+  // Pre-fill on load
+  autoCoords();
+</script>
+
+<style>
+  .btn-cancel {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 9px 18px; background: transparent;
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 8px;
+    color: #9CA3AF; font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .btn-cancel:hover { border-color: rgba(255,255,255,0.2); color: #D1D5DB; }
+
+  .btn-submit {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 9px 20px; background: #6366F1; color: #fff;
+    border: none; border-radius: 8px; font-size: 13px; font-weight: 500;
+    cursor: pointer; transition: background 0.15s, transform 0.1s;
+  }
+  .btn-submit:hover { background: #4F46E5; }
+  .btn-submit:active { transform: scale(0.98); }
+
+  .input-error {
+    border-color: rgba(239,68,68,0.5) !important;
+    box-shadow: 0 0 0 2px rgba(239,68,68,0.1) !important;
+  }
+</style>
+{% endblock %}

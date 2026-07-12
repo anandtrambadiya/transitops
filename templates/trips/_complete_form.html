@@ -1,0 +1,68 @@
+{# ─── Complete Trip Modal Form ─── #}
+{# Variables expected: trip (Trip), errors (dict) #}
+
+<form method="post" action="{{ url_for('trips.complete_trip', trip_id=trip.id) }}" id="completeTripForm" novalidate>
+  
+  <div class="modal-header">
+    <h2>Complete Trip #TRP-{{ trip.id }}</h2>
+    <button type="button" class="modal-close" onclick="closeCompleteModal()">✕</button>
+  </div>
+
+  <div class="modal-body">
+    <div style="font-size:12px; color:#9CA3AF; margin-bottom:16px;">
+      Confirming completion for route: <strong>{{ trip.source }} → {{ trip.destination }}</strong><br>
+      Assigned Vehicle: <strong>{{ trip.vehicle.name }} ({{ trip.vehicle.registration_number }})</strong><br>
+      Start Odometer: <strong>{{ '{:,.1f}'.format(trip.odometer_start) }} km</strong>
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label for="f-odo-end">Final Odometer (km) <span style="color:#EF4444;">*</span></label>
+        <input
+          type="number"
+          id="f-odo-end"
+          name="odometer_end"
+          placeholder="e.g. {{ trip.odometer_start + trip.planned_distance_km }}"
+          value="{{ request.form.get('odometer_end', '') }}"
+          min="{{ trip.odometer_start }}"
+          step="0.1"
+          class="{{ 'input-error' if errors.get('odometer_end') }}"
+          required
+        >
+        <div class="field-error">{{ errors.get('odometer_end', '') }}</div>
+      </div>
+
+      <div class="field">
+        <label for="f-fuel">Fuel Consumed (liters) <span style="color:#EF4444;">*</span></label>
+        <input
+          type="number"
+          id="f-fuel"
+          name="fuel_consumed_l"
+          placeholder="e.g. 15.5"
+          value="{{ request.form.get('fuel_consumed_l', '') }}"
+          min="0.1"
+          step="0.1"
+          class="{{ 'input-error' if errors.get('fuel_consumed_l') }}"
+          required
+        >
+        <div class="field-error">{{ errors.get('fuel_consumed_l', '') }}</div>
+      </div>
+    </div>
+
+    <div class="field" style="margin-top:10px;">
+      <label class="remember" style="display:flex; align-items:center; gap:8px; font-size:13px; color:#D1D5DB; cursor:pointer;">
+        <input type="checkbox" id="f-late" name="completed_late" value="true">
+        Trip completed late (deducts 3 safety points)
+      </label>
+    </div>
+  </div>
+
+  <div class="modal-footer">
+    <button type="button" class="btn-cancel" onclick="closeCompleteModal()">Cancel</button>
+    <button type="submit" class="btn-submit" style="background:#10B981;">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;margin-right:5px;"><polyline points="20 6 9 17 4 12"/></svg>
+      Complete Trip
+    </button>
+  </div>
+
+</form>
