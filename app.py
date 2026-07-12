@@ -21,16 +21,20 @@ def create_app(config=None):
     # ── Extensions ──────────────────────────────────────────────────────────
     db.init_app(app)
 
+    # ── Permissions (role-based access control) ──────────────────────────────
+    from permissions import register_permission_helpers
+    register_permission_helpers(app)
+
     # ── Blueprints (register here as you build them) ────────────────────────
     from routes.auth        import auth_bp
     app.register_blueprint(auth_bp, url_prefix="")
-    # from routes.vehicles    import vehicles_bp
+    from routes.vehicles    import vehicles_bp
+    app.register_blueprint(vehicles_bp, url_prefix="")
     # from routes.drivers     import drivers_bp
     # from routes.trips       import trips_bp
     # from routes.maintenance import maintenance_bp
     # from routes.fuel        import fuel_bp
     # from routes.dashboard   import dashboard_bp
-    # app.register_blueprint(vehicles_bp,    url_prefix="/api/vehicles")
     # app.register_blueprint(drivers_bp,     url_prefix="/api/drivers")
     # app.register_blueprint(trips_bp,       url_prefix="/api/trips")
     # app.register_blueprint(maintenance_bp, url_prefix="/api/maintenance")

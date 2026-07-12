@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Vehicles{% endblock %}
+{% block page_title %}Vehicle Registry{% endblock %}
+
+{% block content %}
+
+<!-- Filters + Add Vehicle -->
+<div class="filters-row filters-row-with-action">
+  <div class="filter-group">
+    <label>Type</label>
+    <div class="select-wrap">
+      <select id="filterType" onchange="renderVehicleTable()">
+        <option value="all">All</option>
+        <option value="Van">Van</option>
+        <option value="Truck">Truck</option>
+        <option value="Mini">Mini</option>
+      </select>
+    </div>
+  </div>
+  <div class="filter-group">
+    <label>Status</label>
+    <div class="select-wrap">
+      <select id="filterStatus" onchange="renderVehicleTable()">
+        <option value="all">All</option>
+        <option value="Available">Available</option>
+        <option value="On Trip">On Trip</option>
+        <option value="In Shop">In Shop</option>
+        <option value="Retired">Retired</option>
+      </select>
+    </div>
+  </div>
+  <div class="filter-group filter-search">
+    <label>&nbsp;</label>
+    <input type="text" id="filterSearch" placeholder="Search reg. no…" oninput="renderVehicleTable()">
+  </div>
+
+  <button class="btn btn-primary filters-row-action" onclick="openVehicleModal()">+ Add Vehicle</button>
+</div>
+
+<!-- Vehicle table -->
+<div class="card table-card">
+  <table class="data-table" id="vehicleTable">
+    <thead>
+      <tr>
+        <th>Reg. No. (unique)</th>
+        <th>Name / Model</th>
+        <th>Type</th>
+        <th>Capacity</th>
+        <th>Odometer</th>
+        <th>Acq. Cost</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody id="vehicleTableBody">
+      <!-- rows injected by JS -->
+    </tbody>
+  </table>
+  <div id="vehicleEmptyState" class="empty-state" style="display:none;">
+    <p>No vehicles match these filters.</p>
+  </div>
+</div>
+
+<p class="rule-note">Rule: Registration No. must be unique · Retired/In Shop vehicles are hidden from Trip Dispatcher</p>
+
+<!-- Add / Edit Modal -->
+<div class="modal-overlay" id="vehicleModalOverlay" onclick="if(event.target===this) closeVehicleModal()">
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2 id="vehicleModalTitle">Add Vehicle</h2>
+      <button class="modal-close" onclick="closeVehicleModal()">&times;</button>
+    </div>
+
+    <div class="modal-body">
+      <div id="vehicleFormAlert" class="alert alert-error" style="display:none;"></div>
+
+      <input type="hidden" id="vehicleId">
+
+      <div class="form-grid">
+        <div class="field">
+          <label>Reg. No. (unique)</label>
+          <input type="text" id="vehicleRegNo" placeholder="e.g. GJ01AB452">
+          <span class="field-error" id="errRegNo"></span>
+        </div>
+
+        <div class="field">
+          <label>Name / Model</label>
+          <input type="text" id="vehicleName" placeholder="e.g. VAN-05">
+          <span class="field-error" id="errName"></span>
+        </div>
+
+        <div class="field">
+          <label>Type</label>
+          <div class="select-wrap">
+            <select id="vehicleType">
+              <option value="Van">Van</option>
+              <option value="Truck">Truck</option>
+              <option value="Mini">Mini</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Capacity</label>
+          <input type="text" id="vehicleCapacity" placeholder="e.g. 500 kg or 5 Ton">
+          <span class="field-error" id="errCapacity"></span>
+        </div>
+
+        <div class="field">
+          <label>Odometer (km)</label>
+          <input type="number" id="vehicleOdometer" placeholder="e.g. 74000" min="0">
+          <span class="field-error" id="errOdometer"></span>
+        </div>
+
+        <div class="field">
+          <label>Acquisition Cost</label>
+          <input type="number" id="vehicleCost" placeholder="e.g. 620000" min="0">
+          <span class="field-error" id="errCost"></span>
+        </div>
+
+        <div class="field">
+          <label>Status</label>
+          <div class="select-wrap">
+            <select id="vehicleStatus">
+              <option value="Available">Available</option>
+              <option value="On Trip">On Trip</option>
+              <option value="In Shop">In Shop</option>
+              <option value="Retired">Retired</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeVehicleModal()">Cancel</button>
+      <button class="btn btn-primary" id="btnSaveVehicle" onclick="saveVehicle()">Save Vehicle</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/vehicles.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- Warning banner: expiring licenses -->
+<div class="warn-banner" id="warnBanner">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  <span>2 driver licenses expiring within 30 days. <a href="/drivers">Review now →</a></span>
+  <button onclick="this.parentElement.style.display='none'">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+  </button>
+</div>
+
+<!-- Filters -->
+<div class="filters-row">
+  <div class="filter-group">
+    <label>Vehicle type</label>
+    <div class="select-wrap">
+      <select onchange="applyFilter()">
+        <option value="">All types</option>
+        <option>Van</option>
+        <option>Truck</option>
+        <option>Mini</option>
+      </select>
+    </div>
+  </div>
+  <div class="filter-group">
+    <label>Status</label>
+    <div class="select-wrap">
+      <select onchange="applyFilter()">
+        <option value="">All statuses</option>
+        <option>Available</option>
+        <option>On Trip</option>
+        <option>In Shop</option>
+        <option>Retired</option>
+      </select>
+    </div>
+  </div>
+  <div class="filter-group">
+    <label>Region</label>
+    <div class="select-wrap">
+      <select onchange="applyFilter()">
+        <option value="">All regions</option>
+        <option>North</option>
+        <option>South</option>
+        <option>East</option>
+        <option>West</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Active vehicles</div>
+    <div class="kpi-value">53</div>
+    <div class="kpi-bar" style="background: rgba(99,102,241,0.15)">
+      <div class="kpi-bar-fill" style="width:72%; background:#6366F1"></div>
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Available vehicles</div>
+    <div class="kpi-value">42</div>
+    <div class="kpi-bar" style="background: rgba(16,185,129,0.12)">
+      <div class="kpi-bar-fill" style="width:56%; background:#10B981"></div>
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">In maintenance</div>
+    <div class="kpi-value">05</div>
+    <div class="kpi-bar" style="background: rgba(245,158,11,0.12)">
+      <div class="kpi-bar-fill" style="width:9%; background:#F59E0B"></div>
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Active trips</div>
+    <div class="kpi-value">18</div>
+    <div class="kpi-bar" style="background: rgba(99,102,241,0.1)">
+      <div class="kpi-bar-fill" style="width:34%; background:#818CF8"></div>
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Pending trips</div>
+    <div class="kpi-value">09</div>
+    <div class="kpi-bar" style="background: rgba(251,191,36,0.1)">
+      <div class="kpi-bar-fill" style="width:17%; background:#FBBF24"></div>
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Drivers on duty</div>
+    <div class="kpi-value">26</div>
+    <div class="kpi-bar" style="background: rgba(20,184,166,0.1)">
+      <div class="kpi-bar-fill" style="width:49%; background:#14B8A6"></div>
+    </div>
+  </div>
+  <div class="kpi-card kpi-highlight">
+    <div class="kpi-label">Fleet utilization</div>
+    <div class="kpi-value">81%</div>
+    <div class="kpi-bar" style="background: rgba(99,102,241,0.15)">
+      <div class="kpi-bar-fill" style="width:81%; background:#6366F1"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom grid: trips table + vehicle status -->
+<div class="dash-bottom">
+
+  <!-- Recent trips -->
+  <div class="dash-section">
+    <div class="section-head">
+      <h2>Recent trips</h2>
+      <a href="/trips" class="section-link">View all →</a>
+    </div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Trip</th>
+          <th>Vehicle</th>
+          <th>Driver</th>
+          <th>Status</th>
+          <th>ETA</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="mono">TR001</td>
+          <td>VAN-05</td>
+          <td>Alex</td>
+          <td><span class="badge badge-blue">On Trip</span></td>
+          <td>45 min</td>
+        </tr>
+        <tr>
+          <td class="mono">TR002</td>
+          <td>TRK-12</td>
+          <td>John</td>
+          <td><span class="badge badge-green">Completed</span></td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td class="mono">TR003</td>
+          <td>MINI-08</td>
+          <td>Priya</td>
+          <td><span class="badge badge-indigo">Dispatched</span></td>
+          <td>1h 10m</td>
+        </tr>
+        <tr>
+          <td class="mono">TR004</td>
+          <td>—</td>
+          <td>—</td>
+          <td><span class="badge badge-gray">Draft</span></td>
+          <td>Awaiting vehicle</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Vehicle status -->
+  <div class="dash-section dash-section-sm">
+    <div class="section-head">
+      <h2>Vehicle status</h2>
+    </div>
+    <div class="status-bars">
+      <div class="status-bar-row">
+        <span class="status-bar-label">Available</span>
+        <div class="status-bar-track">
+          <div class="status-bar-fill" style="width:53%; background:#10B981"></div>
+        </div>
+        <span class="status-bar-val">42</span>
+      </div>
+      <div class="status-bar-row">
+        <span class="status-bar-label">On Trip</span>
+        <div class="status-bar-track">
+          <div class="status-bar-fill" style="width:23%; background:#6366F1"></div>
+        </div>
+        <span class="status-bar-val">18</span>
+      </div>
+      <div class="status-bar-row">
+        <span class="status-bar-label">In Shop</span>
+        <div class="status-bar-track">
+          <div class="status-bar-fill" style="width:6%; background:#F59E0B"></div>
+        </div>
+        <span class="status-bar-val">05</span>
+      </div>
+      <div class="status-bar-row">
+        <span class="status-bar-label">Retired</span>
+        <div class="status-bar-track">
+          <div class="status-bar-fill" style="width:3%; background:#EF4444"></div>
+        </div>
+        <span class="status-bar-val">02</span>
+      </div>
+    </div>
+
+    <!-- Utilization donut placeholder -->
+    <div class="section-head" style="margin-top:28px">
+      <h2>Utilization this week</h2>
+    </div>
+    <canvas id="utilizationChart" height="160"></canvas>
+  </div>
+
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+  // Utilization chart
+  const ctx = document.getElementById('utilizationChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      datasets: [{
+        label: 'Utilization %',
+        data: [74, 78, 81, 76, 85, 70, 81],
+        borderColor: '#6366F1',
+        backgroundColor: 'rgba(99,102,241,0.08)',
+        borderWidth: 2,
+        pointBackgroundColor: '#6366F1',
+        pointRadius: 3,
+        fill: true,
+        tension: 0.4
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#6B7280', font: { size: 11 } }
+        },
+        y: {
+          min: 60, max: 100,
+          grid: { color: 'rgba(255,255,255,0.04)' },
+          ticks: { color: '#6B7280', font: { size: 11 }, callback: v => v + '%' }
+        }
+      }
+    }
+  });
+</script>
+{% endblock %}
